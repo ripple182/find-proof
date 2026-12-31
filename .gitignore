@@ -1,0 +1,7 @@
+node_modules/
+# local test tools, not part of the game
+tools/
+shots/
+preview.html
+tmp-*.html
+.claude/
