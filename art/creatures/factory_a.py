@@ -133,7 +133,7 @@ def two_headed_guard_dog():
     c = Creature('factory-two-headed-guard-dog', 1.9, 7000, seed=302); t = (.56, .53, .51); S = (.44, .39, .37); H = 1.38
     J = quadruped(c, H, length=1.12, legs=.60, neck=.42, neckup=42, headlen=.46, tail=.46, tailup=-28, girth=1.0, thin=.78, mat='skin', tint=t, ribs=0, paws=1.1, k=.055); q = c.parts[0]; q.cell = .0125; q.tris = 1.; q.P = [P for P in q.P if P['bone'] not in ('neck', 'neck2')]; nk = J['neck']; o = dict(tint=t)
     B = {}; hq = c.part('heads', 'skin', .0088, .95, k=.03)
-    for s, n1, hd, nose in (('', (.15, -.24, .20), (.25, -.45, .41), (.35, -1.04, .25)), ('B', (-.19, -.25, .07), (-.29, -.53, .07), (-.40, -1.03, -.27))):
+    for s, n1, hd, nose in (('', (.14, -.20, .14), (.22, -.37, .26), (.31, -.90, .14)), ('B', (-.17, -.21, .03), (-.25, -.42, .0), (-.35, -.87, -.26))):
         a, b, h, e = nk + V((.07 if s == '' else -.07), .02, 0), nk + V(*n1), nk + V(*hd), nk + V(*nose)
         for nm, p, r, pa in (('neck' + s, a, b, 'chest'), ('neck2' + s, b, h, 'neck' + s), ('head' + s, h, e, 'neck2' + s)):
             if nm in c.bones: c.bones[nm]['h'], c.bones[nm]['t'] = p, r
@@ -141,7 +141,9 @@ def two_headed_guard_dog():
         q.chain([a + V(0, .10, -.02), b, h], np.array([.130, .086, .066]) * H, ['neck' + s, 'neck2' + s], flat=.85, d=('wrinkle', .016, 7), **o); q.chain([a + V(0, -.06, -.14), b + V(0, -.05, -.09), h + V(0, -.10, -.09)], np.array([.070, .045, .034]) * H, ['neck' + s, 'neck2' + s], flat=.7, k=.05, d=('wrinkle', .014, 8), **o)
         q.chain([a + V(0, .05, .08), b + V(0, .05, .07), h + V(0, .07, .03)], np.array([.055, .045, .035]) * H, ['neck' + s, 'neck2' + s], k=.05, **o)
         T = beasthead(c, 'wolf', h, e, hq, 'head' + s, tint=t, ears=1.0 if s == '' else .9, eyes=(.80, .74, .55) if s == '' else None, gape=9 if s == '' else 0, earlen=.72 if s == '' else .6); L = c.J['skL']; B[s] = (T, L, a, b, h)
+        hq.ell(T(0, .15, .055), V(.185, .17, .125) * L, 'head' + s, k=.05 * L, **o); hq.cap(T(0, .50, .035), T(0, .93, .01), .060 * L, .066 * L, 'head' + s, k=.04 * L, **o)      # broad skull, blunt muzzle: a dog, not a horse
         for x in (1, -1):
+            hq.ell(T(x * .125, .25, -.03), V(.085, .13, .105) * L, 'head' + s, k=.05 * L, **o)
             hq.cap(T(x * .10, .24, -.09), T(x * .085, .40, -.075), .062 * L, .045 * L, 'head' + s, k=.03 * L, **o); hq.cap(T(x * .062, .62, -.075), T(x * .052, .90, -.085), .030 * L, .024 * L, 'head' + s, k=.012 * L, tint=(.27, .24, .23))       # jaw muscle, loose lip
             hq.cap(T(x * .10, .50, -.088), T(x * .050, .97, -.070), .010 * L, bone='head' + s, carve=True, k=.006 * L); hq.ell(T(x * .055, .36, .115), V(.045, .09, .035) * L, 'head' + s, tint=t, k=.03 * L)
             if not s: [hq.cap(T(x * .042, y_, -.055), T(x * .044, y_ + .005, -.055 - l_), .010 * L, .003 * L, 'head', k=.002, tint=(.80, .74, .60)) for y_, l_ in ((.90, .062), (.80, .03), (.72, .03), (.64, .03))]
@@ -201,9 +203,9 @@ def barrel_crab():
     grow(c, 1.16); return c.finish()
 
 def sludge_man():
-    c = Creature('factory-sludge-man', 2.7, 7000, seed=304, near='reach'); c.dirt = .2; t = (.225, .245, .135); D = (.17, .18, .12); g = c.rng
-    J = biped(c, 2.66, arm=1.2, hunch=26, finger=1.5, spread=13, elbow=16, knee=10, asym=.10, neck=.9, head=1.12); u = J['u']; human(c, thin=1.0, mat='ice', tint=t, tris=2400, keep=('head', 'neck', 'hand', 'fore'), face='gaunt', mouth=.9, jaw=.7, eyetint=(.62, .64, .42))
-    q = c.part('sludge', 'ice', .0145, 1, k=.075); o = dict(tint=t); n, ch, hp = J['neck'], J['chest'], J['hips']; m = mid(J)
+    c = Creature('factory-sludge-man', 2.7, 7000, seed=304, near='reach'); c.dirt = .2; t = (.40, .44, .27); D = (.26, .28, .19); g = c.rng
+    J = biped(c, 2.66, arm=1.2, hunch=26, finger=1.5, spread=13, elbow=16, knee=10, asym=.10, neck=.9, head=1.12); u = J['u']; human(c, thin=1.0, mat='mud', tint=t, tris=2400, keep=('head', 'neck', 'hand', 'fore'), face='gaunt', mouth=.9, jaw=.7, eyetint=(.36, .38, .24))
+    q = c.part('sludge', 'mud', .0145, 1, k=.075); o = dict(tint=t); n, ch, hp = J['neck'], J['chest'], J['hips']; m = mid(J)
     q.chain([n + V(0, .03, -.02), ch + V(0, .02, .02), J['spine'], hp + V(0, .01, -.05)], np.array([.115, .185, .160, .165]) * u, ['chest', 'chest', 'spine'], **o); q.cap(J['arm.L'], J['arm.R'], .085 * u, .10 * u, 'chest', **o)
     q.ell(m + V(.01, .045, .045) * u, V(.092, .092, .105) * u, 'head', **o); q.cap(m + V(0, .06, -.02) * u, n + V(0, .04, 0) * u, .085 * u, .11 * u, 'neck', **o)
     for a, l in ((-.75, .10), (-.35, .04), (.12, .06), (.45, .03), (.85, .15), (-1.0, .17)): p = m + V(math.sin(a) * .088, -math.cos(a) * .088 + .004, .050 + .012 * math.sin(a * 5)) * u; q.cap(p + V(-math.sin(a) * .03, .035, .045) * u, p + V(math.sin(a) * .012, -.012 * math.cos(a), -l) * u, .022 * u, .013 * u, 'head', k=.03, **o)
@@ -212,6 +214,8 @@ def sludge_man():
     i1 = len(q.P); disp(q, 0, lambda p, al: (-.060 * np.clip(noise(p * V(1, 1, .10), 5.5, 3) * 1.6, -.45, 1)) * np.clip((n[2] + .12 - p[..., 2]) / .35, 0, 1) - .016 * noise(p * V(1, 1, .12), 11, 5) * (p[..., 2] < n[2] + .1))
     for i in range(34):                                                                                                                            # hanging drops: thin neck, heavy end
         s = 'LR'[i % 2]; w = i % 17; P, B, r = ((lerp(J['arm.' + s], J['fore.' + s], .3 + .1 * w), 'arm.' + s, .07) if w < 7 else (lerp(J['fore.' + s], J['hand.' + s], .1 * (w - 7) + .1), 'fore.' + s, .05) if w < 12 else (hp + V(g.uniform(-.17, .17), g.uniform(-.15, .15), -.10) * u, 'hips', .06)); L = g.uniform(.10, .36); a = P - V(0, 0, r * u * .7); b = a - V(0, 0, L); q.cap(a, b, .022, .010, B, k=.05, **o); q.cap(b, b - V(0, 0, .035), .012, .020, B, k=.02, **o)
+    for i in range(26):                                                                                                                            # thick runs down the front and back
+        a = g.uniform(-1.3, 1.3) + (3.14 if i % 3 == 0 else 0); tp = lerp(ch, hp, g.uniform(-.1, .8)); d_ = V(math.sin(a) * .165, -math.cos(a) * .135, 0) * u; L = g.uniform(.25, .75); w_ = g.uniform(.016, .030); q.cap(tp + d_, tp + d_ * 1.10 - V(0, 0, L), w_, w_ * .8, 'spine' if tp[2] > hp[2] + .2 else 'hips', k=.022, tint=np.array(t) * g.uniform(.8, 1.7)); q.ell(tp + d_ * 1.12 - V(0, 0, L), (w_ * 1.5, w_ * 1.5, w_ * 2.1), 'hips', k=.02, tint=np.array(t) * g.uniform(1.1, 1.8))
     q.ell((0, .02, -.05), (.86, .80, .12), tint=D, d=('lump', .03, 5), k=.10)
     for i in range(9): a = g.random() * 6.283; r = g.uniform(.6, .92); q.ell((math.cos(a) * r, math.sin(a) * r, .0), (g.uniform(.06, .17), g.uniform(.06, .14), .045), tint=D, k=.06)
     paint(c, lambda m, v: 1 + np.clip(noise(v * V(1, 1, .14), 5, 8) * 1.6, -.45, .9)[:, None] * V(.9, 1., .35))
@@ -455,7 +459,7 @@ def shroom(q, at, up, R, bone, tint, stem=None, h=.42, gill=22, droop=.16, stint
     return q._add(at - R * 1.25, at + R * 1.25, f, bone, None, tint, .006, None, False)
 
 def fungus_worker():
-    c = Creature('factory-fungus-worker', 3.0, 7000, seed=314, near='lean'); OR = (.62, .47, .32); J = biped(c, 2.88, arm=1.1, hunch=32, finger=.9, spread=12, elbow=22, knee=11, asym=.10, neck=.9); u = J['u']; n, ch, hp = J['neck'], J['chest'], J['hips']; m = mid(J, .45); g = c.rng
+    c = Creature('factory-fungus-worker', 3.0, 7000, seed=314, near='lean'); OR = (.52, .57, .53); J = biped(c, 2.88, arm=1.1, hunch=32, finger=.9, spread=12, elbow=22, knee=11, asym=.10, neck=.9); u = J['u']; n, ch, hp = J['neck'], J['chest'], J['hips']; m = mid(J, .45); g = c.rng
     q = workwear(c, J, OR, 'cloth', w=1.10, amp=.034, tris=.95, ankle=.06); b = c.part('gear', 'leather', .015, .34, k=.006); boots(b, J, (.19, .16, .14), 'leather', top=.08, r=1.10)
     for t in (.32, .40): ring(b, lerp(ch, J['spine'], t * 1.4) + V(0, -.0, 0), (0, 0, 1), .001, .001, 'chest') if 0 else None
     f = c.part('fungus', 'bone', .0110, 2.1, k=.02); A, B, C = (.80, .74, .62), (.58, .52, .44), (.86, .80, .68)
@@ -476,8 +480,8 @@ def fungus_worker():
         if m.get('part') != 'fungus': return k
         best = np.full(len(v), 9.)
         for at, up, R in c.caps:                                                           # growth rings, pale edge, dark gills
-            w = v - at; t = w @ up; rho = np.sqrt(np.maximum(0, (w * w).sum(1) - t * t)) / R; near = np.abs(rho - .6) + np.abs(t / R); in_ = (rho < 1.2) & (np.abs(t) < .55 * R) & (near < best); best[in_] = near[in_]; z = t / R + .16 * rho ** 2; band = .5 + .5 * np.sin(rho * 15 + 1.2 * noise(v, 5, 3)); top = np.outer(.50 + .30 * band, V(1, .84, .66)) + np.clip(rho - .75, 0, .3)[:, None] * 1.5
-            k[in_] = np.where((z > .01)[:, None], top, V(.62, .50, .38))[in_]
+            w = v - at; t = w @ up; rho = np.sqrt(np.maximum(0, (w * w).sum(1) - t * t)) / R; near = np.abs(rho - .6) + np.abs(t / R); in_ = (rho < 1.2) & (np.abs(t) < .55 * R) & (near < best); best[in_] = near[in_]; z = t / R + .16 * rho ** 2; band = .5 + .5 * np.sin(rho * 15 + 1.2 * noise(v, 5, 3)); top = np.outer(.80 + .30 * band, V(1, .86, .70)) + np.clip(rho - .75, 0, .3)[:, None] * 1.5
+            k[in_] = np.where((z > .01)[:, None], top, V(.42, .32, .24))[in_]
         return k
     paint(c, pn); paint(c, lambda m, v: 1 - np.clip(fbm(v * V(1, 1, .6), 1.7, 12) * 2.6 - .1, 0, 1)[:, None] * V(.42, .44, .42) if m.get('part') == 'suit' else np.ones((len(v), 1))); grime(c, .35, .4, .5, 1., 8); return c.finish()
 
@@ -499,6 +503,7 @@ def cracks(c, part, starts, n=8, step=.045, w=.013, tint=SICK, dim=.8, branch=.3
 
 def ash_deer():
     c = Creature('factory-ash-deer', 3.2, 6400, seed=315); t = (.54, .53, .52); H = 1.98; J = quadruped(c, H, length=1.02, legs=.66, neck=.44, neckup=52, headlen=.37, tail=.10, tailup=-60, girth=.92, thin=.74, foot='hoof', mat='skin', tint=t, ribs=0, k=.045); q = c.parts[0]; q.cell = .0160; o = dict(tint=t); C, HP, M, h, nn = J['chest'], J['hips'], J['spine'], J['head'], J['nose']
+    q.chain([HP + V(0, .24, .10), HP + V(0, .37, .0), HP + V(0, .40, -.17), HP + V(0, .37, -.33)], [.055, .050, .042, .016], 'hips', k=.05, tint=t, d=('lump', .012, 9))
     ribcage(q, J, H, .92, .74, t, r=.010); T = beasthead(c, 'deer', h, nn, q, tint=t, ears=1.1, earlen=1.35, eyes=(.80, .82, .62), eyesize=1.05); L = c.J['skL']
     for x, s in ((1, 'L'), (-1, 'R')):
         q.ell(C + V(x * .17, -.07, -.04), (.08, .17, .30), 'fleg0.' + s, k=.07, **o); q.cap(C + V(x * .13, .04, .24), C + V(x * .19, -.14, -.22), .06, .05, 'chest', k=.04, **o); q.ell(HP + V(x * .15, .04, -.14), (.085, .21, .29), 'hleg0.' + s, k=.07, **o); q.cap(HP + V(x * .13, -.05, .15), HP + V(x * .10, .20, .02), .045, .04, 'hips', k=.04, **o)

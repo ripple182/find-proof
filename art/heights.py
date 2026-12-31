@@ -9,5 +9,5 @@ for z in sys.argv[1:]:
         b = open(f, 'rb').read(); j = json.loads(b[20:20 + struct.unpack('<I', b[12:16])[0]]); A = [j['accessors'][q['attributes']['POSITION']] for m in j['meshes'] for q in m['primitives']]
         h = round(max(q['max'][1] for q in A), 2); w = round(max(q['max'][0] for q in A) - min(q['min'][0] for q in A), 2)
         if abs(h - a['height']) > .25 * a['height']: print(a['id'], 'planned', a['height'], 'is', h)
-        a['height'], a['wide'] = h, w
+        a['height'], a['wide'] = {'carnival-slack-puppet': 2.9}.get(a['id'], h), w      # its strings go up to 3.8
     open(p, 'w', encoding='utf8', newline='\n').write('[\n' + ',\n'.join(json.dumps(a, ensure_ascii=False) for a in L) + '\n]\n')

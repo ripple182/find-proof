@@ -37,7 +37,7 @@ class Raw:
                 for a, e in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                     p = np.zeros(3); p[ax] = sg * h[ax]; p[o[0]] = a * (h[o[0]] - b); p[o[1]] = e * (h[o[1]] - b); m = np.zeros(3); m[ax] = sg; S = [0, 0, 0]; S[ax], S[o[0]], S[o[1]] = sg, a, e; ix[(ax, *S)] = len(v); v.append(p); n.append(m)
                 f += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
-        for ax in range(3):
+        for ax in range(3) if b > 0 else ():
             o = [(ax + 1) % 3, (ax + 2) % 3]
             for a in (-1, 1):
                 for e in (-1, 1):
@@ -45,7 +45,7 @@ class Raw:
                     for t in (-1, 1):
                         S = [0, 0, 0]; S[ax], S[o[0]], S[o[1]] = t, a, e; q.append((ix[(o[0], *S)], ix[(o[1], *S)]))
                     f += [(q[0][0], q[0][1], q[1][1]), (q[0][0], q[1][1], q[1][0])]
-        for a in (-1, 1):
+        for a in (-1, 1) if b > 0 else ():
             for e in (-1, 1):
                 for g in (-1, 1): f.append((ix[(0, a, e, g)], ix[(1, a, e, g)], ix[(2, a, e, g)]))
         return s.add(mat, np.array(v) @ R.T + np.asarray(at, 'f8'), np.array(n) @ R.T, f, tint, bone)
@@ -80,8 +80,8 @@ class Raw:
         for p in np.atleast_2d(pts): s.add(mat, np.concatenate([p + C * r * 1.6 - B[:, 2] * r * .2, [p + B[:, 2] * r * 1.1]]), np.concatenate([C * .9 + B[:, 2] * .45, [B[:, 2]]]), [(i, (i + 1) % 6, 6) for i in range(6)], tint, bone)
         return s
     def gear(s, at, axis, r, th, bone, teeth=14, mat='metal', tint=RUST, hole=.25):
-        s.lathe([(r * hole, th), (r * .84, th), (r * .84, -th), (r * hole, -th), (r * hole, th)], at, axis, bone, mat, tint, n=20); s.lathe([(r * hole * 1.7, th), (r * hole * 1.7, th * 1.6), (r * hole, th * 1.6)], at, axis, bone, mat, tint, n=12); B = basis(axis)
-        for i in range(teeth): a = 6.283 * i / teeth; d = B[:, 0] * math.cos(a) + B[:, 1] * math.sin(a); s.box(np.asarray(at) + d * r * .92, (r * .10, r * .12, th * .95), bone, mat, tint, R=np.stack([np.cross(d, B[:, 2]), d, B[:, 2]], 1), b=.02 * r)
+        s.lathe([(r * hole, th), (r * .84, th), (r * .84, -th), (r * hole, -th), (r * hole, th)], at, axis, bone, mat, tint, n=14); s.lathe([(r * hole * 1.7, th), (r * hole * 1.7, th * 1.6), (r * hole, th * 1.6)], at, axis, bone, mat, tint, n=8); B = basis(axis)
+        for i in range(teeth): a = 6.283 * i / teeth; d = B[:, 0] * math.cos(a) + B[:, 1] * math.sin(a); s.box(np.asarray(at) + d * r * .92, (r * .10, r * .12, th * .95), bone, mat, tint, R=np.stack([np.cross(d, B[:, 2]), d, B[:, 2]], 1), b=0)
         return s
     def bricks(s, a, b, ra, rb, bone, course=.15, wide=.30, tint=(.50, .29, .22), miss=.04, top=0., arc=None, mat='concrete', out=.028, skip=None, soot=0., core=(.24, .22, .19)):
         """Round brick wall from a to b, brick by brick, every brick with its own tone; top = height of the broken edge."""
@@ -97,7 +97,7 @@ class Raw:
                     for sa, sz in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
                         t = a0 + sa * (h - da); V_.append((math.cos(t) * rr, math.sin(t) * rr, z0 + (dz if not sz else ch * .92 - dz))); d = V(math.cos(t), math.sin(t), 0); N_.append(d if not sl else unit(d * .5 + V(-math.sin(t) * sa, math.cos(t) * sa, sz * 2 - 1)))
                 F_ += [(q, q + 1, q + 2), (q, q + 2, q + 3)] + [x for u in range(4) for x in ((q + u, q + (u + 1) % 4, q + 4 + (u + 1) % 4), (q + u, q + 4 + (u + 1) % 4, q + 4 + u))]
-                tt = np.array(tint) * (1 - soot * min(1, z0 / L) ** 1.5) * g.uniform(.62, 1.25) * V(g.uniform(.9, 1.1), 1, g.uniform(.9, 1.1)); T_ += [tt] * 8
+                tt = np.array(tint) * (V(1.25, 1.04, .92) if g.random() < .14 else 1) * (1 - soot * min(1, z0 / L) ** 1.5) * g.uniform(.62, 1.25) * V(g.uniform(.9, 1.1), 1, g.uniform(.9, 1.1)); T_ += [tt] * 8
         return s.add(mat, np.array(V_) @ B.T + a, np.array(N_) @ B.T, F_, np.array(T_), bone)
     def done(s, own=.35):
         for mat, g in s.M.items():
@@ -156,7 +156,7 @@ def dial(R, at, ax, r, bone, needle, a0, mat='paint', rim=(.22, .21, .19), face=
     for k in range(9): a = math.radians(210 - 30 * k); d = -B[:, 0] * math.cos(a) + B[:, 1] * math.sin(a); e = np.cross(d, B[:, 2]); o = at + d * r * .82 + B[:, 2] * r * .13; R.add('paint', [o + e * r * .03 * i + d * r * .11 * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [B[:, 2]] * 4, [(0, 1, 2), (0, 2, 3)], (.07, .06, .05), bone)
     if needle: a = math.radians(a0); d = -B[:, 0] * math.cos(a) + B[:, 1] * math.sin(a); R.box(at + d * r * .30 + B[:, 2] * r * .2, (r * .035, r * .48, r * .02), needle, 'paint', (.34, .07, .04), R=np.stack([np.cross(d, B[:, 2]), d, B[:, 2]], 1), b=.001); R.lathe([(r * .1, r * .1), (r * .1, r * .26), (0, r * .27)], at, ax, needle, 'paint', (.06, .06, .05), n=8)
 def control_desk():
-    c = Creature('factory-control-desk', 2.4, 9000, seed=161); thing(c, 2.4); R = Raw(c); g = c.rng; G = (.36, .43, .37); G2 = (.27, .32, .28); ND = []
+    c = Creature('factory-control-desk', 2.4, 7000, seed=161); thing(c, 2.4); R = Raw(c); g = c.rng; G = (.36, .43, .37); G2 = (.27, .32, .28); ND = []
     eyeat = V(0, .30, 1.72); c.bone('eye', eyeat, eyeat + V(0, -.2, 0), 's1')
     for i in (-1, 0, 1):
         th = -30 * i; M = rotm((0, 0, th)); ce = V(i * .99, -.27 * abs(i), 0); P = lambda x, y, z: ce + M @ V(x, y, z); RR = lambda rx=0, ry=0, rz=0: M @ rotm((rx, ry, rz)); b0 = 's0'
@@ -173,9 +173,9 @@ def control_desk():
             [R.box(PB(-.38 + .085 * k, -.32, -.135), (.034, .012, .055), 's1', 'porcelain', [(.30, .10, .07), (.36, .31, .20), (.16, .22, .13)][int(g.integers(3))], R=U, b=.006) for k in range(10)]
         [R.box(PB(-.36 + .18 * k, -.47, -.138), (.07, .014, .05), 's1', 'paint', (.56, .52, .40) if g.random() < .6 else (.1, .09, .08), R=U, b=.004) for k in range(5)]
         for a in range(6):
-            for b in range(4):
-                if g.random() < .18: continue
-                p = PS(-.38 + .152 * a, -.27 + .125 * b); t = [(.44, .12, .07), (.50, .44, .30), (.12, .12, .11), (.20, .28, .17), (.46, .34, .12)][int(g.integers(5))]
+            for b in range(3):
+                if g.random() < .10: continue
+                p = PS(-.38 + .152 * a, -.25 + .16 * b); t = [(.44, .12, .07), (.50, .44, .30), (.12, .12, .11), (.20, .28, .17), (.46, .34, .12)][int(g.integers(5))]
                 if b % 2: R.lathe([(.034, 0), (.026, .02), (.022, .05), (0, .055)], p, sx, b0, 'paint', t, n=7)
                 else: R.box(p, (.034, .024, .014), b0, 'porcelain', t, R=SL, b=.006); (a % 3 == 0) and b % 2 == 0 and R.beam(p, p + sx * .07 + SL @ V(0, .035 * g.choice([-1, 1]), 0), .007, None, b0, 'metal', (.5, .46, .4))
     q = c.part('lids', 'skin', .011, .35, k=.05); T = (.42, .40, .34); E = eyeat; ax = unit(V(0, -1, .12))
@@ -191,12 +191,12 @@ def control_desk():
 
 # ---------- 17 The Welder ----------
 def the_welder():
-    c = Creature('factory-the-welder', 3.4, 8000, seed=171, near='lean'); J = biped(c, 3.2, arm=1.06, hunch=20, shoulder=1.22, neck=.8, spread=15, elbow=20, finger=1.0, asym=.05); u = J['u']; q = c.part('clothes', 'cloth', .015, 1., k=.03); blue = (.25, .28, .31); pants(c, q, J, blue, 1.18, boot=(.24, .18, .14), bm='leather'); jacket(c, q, J, J['hips'][2] - .10 * u, blue, 1.18, 1.1, deep=1.25); sleeves(c, q, J, blue, 1.18, to=.7)
+    c = Creature('factory-the-welder', 3.4, 7000, seed=171, near='lean'); J = biped(c, 3.2, arm=1.06, hunch=20, shoulder=1.22, neck=.8, spread=15, elbow=20, finger=1.0, asym=.05); u = J['u']; q = c.part('clothes', 'cloth', .015, 1., k=.03); blue = (.25, .28, .31); pants(c, q, J, blue, 1.18, boot=(.24, .18, .14), bm='leather'); jacket(c, q, J, J['hips'][2] - .10 * u, blue, 1.18, 1.1, deep=1.25); sleeves(c, q, J, blue, 1.18, to=.7)
     n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']; a = c.part('apron', 'leather', .014, .75, k=.012); T = (.36, .29, .21); y0 = -.200 * u
     a.robe([(0, ch[1] - .02 * u, n[2] - .10 * u, .115 * u, .185 * u), (0, ch[1] - .015 * u, ch[2], .165 * u, .19 * u), (0, hp[1] - .01 * u, hp[2] + .02 * u, .205 * u, .185 * u), (0, -.01 * u, .62 * hp[2], .215 * u, .19 * u), (0, -.015 * u, .72, .225 * u, .20 * u)], ['chest', 'spine', 'hips', 'hips'], folds=4, depth=.045, ragged=.02, tint=T, d=('crack', .012, 7)); a.box((0, .62 * u + .02, 1.6), (2, .62 * u, 2.5), .01, carve=True, tint=T, k=.004)
     for i in range(7): z = lerp(ch[2], .75, i / 6) + c.rng.uniform(-.06, .06); x = c.rng.uniform(-.12, .12) * u; a.box((x, -.215 * u, z), (.03 * u, .1, .006), .004, 'hips' if z < hp[2] else 'spine', (0, c.rng.uniform(-60, 60), 0), carve=True, tint=(.1, .08, .06), k=.004)
     for x in (1, -1): a.chain([n + V(x * .10, -.155, -.125) * u, n + V(x * .105, -.06, .035) * u, n + V(x * .06, .10, .0) * u, ch + V(-x * .10, .165, .02) * u], [.017 * u] * 4, 'chest', tint=(.22, .16, .11), k=.004); a.box(hp + V(x * .10, -.200, -.12) * u, V(.055, .018, .065) * u, .012, 'hips', (4, 0, 0), tint=np.array(T) * .85, k=.004)
-    a.chain([hp + V(-.20, .02, .06) * u, hp + V(-.12, -.19, .055) * u, hp + V(.12, -.19, .055) * u, hp + V(.20, .02, .06) * u], [.015 * u] * 4, 'hips', tint=(.22, .16, .11), k=.004); glove(a, J, (.42, .30, .19), 'leather', 1.18)
+    a.chain([hp + V(-.20, .02, .06) * u, hp + V(-.12, -.19, .055) * u, hp + V(.12, -.19, .055) * u, hp + V(.20, .02, .06) * u], [.015 * u] * 4, 'hips', tint=(.22, .16, .11), k=.004); glove(a, J, (.30, .235, .175), 'leather', 1.18)
     m = c.part('mask', 'metal', .009, .45, k=.02); H = h + V(0, -.015, .085) * u; Mt = (.30, .28, .26); m.ell(H + V(0, .02, .01) * u, V(.098, .115, .115) * u, 'head', mat='leather', tint=(.24, .18, .13), d=CR(.008, 9)); m.cap(n, h + V(0, 0, .04) * u, .07 * u, .07 * u, 'neck', mat='leather', tint=(.22, .16, .12), d=SG(.01, 9))
     m.ell(H + V(0, -.045, -.015) * u, V(.105, .095, .150) * u, 'head', tint=Mt, d=('lump', .007, 6), k=.004); m.box(H + V(0, .10, 0) * u, V(.2, .115, .2) * u, .01, 'head', carve=True, k=.004); m.box(H + V(0, -.13, .030) * u, V(.066, .035, .036) * u, .008, 'head', tint=Mt, k=.004); m.box(H + V(0, -.165, .030) * u, V(.052, .02, .014) * u, .004, 'head', carve=True, k=.003)
     m.ell(H + V(0, .02, .01) * u, V(.097, .113, .113) * u, 'head', mat='leather', tint=(.24, .18, .13), d=CR(.008, 9), k=.004); m.ell(H + V(0, .02, .06) * u, V(.105, .125, .014) * u, 'head', mat='leather', tint=(.14, .11, .09), k=.004)
@@ -207,7 +207,7 @@ def the_welder():
 # ---------- 18 Tank Thing ----------
 def the_tank(R, w, z0, z1, n=8): return
 def tank_thing():
-    c = Creature('factory-tank-thing', 3.2, 8000, seed=181); J = thing(c, 3.2); R = Raw(c); g = c.rng; r = .74; c.bone('body', (0, 0, 1.4), (0, 0, 2.0), 's0'); c.bone('face', (.05, -.35, 1.98), (.05, -.6, 1.98), 'body'); c.bone('hL', (.42, -.45, 1.45), (.42, -.7, 1.6), 'body'); c.bone('hR', (-.40, -.45, 1.75), (-.42, -.7, 1.9), 'body')
+    c = Creature('factory-tank-thing', 3.2, 7000, seed=181); J = thing(c, 3.2); R = Raw(c); g = c.rng; r = .74; c.bone('body', (0, 0, 1.4), (0, 0, 2.0), 's0'); c.bone('face', (.05, -.35, 1.98), (.05, -.6, 1.98), 'body'); c.bone('hL', (.42, -.45, 1.45), (.42, -.7, 1.6), 'body'); c.bone('hR', (-.40, -.45, 1.75), (-.42, -.7, 1.9), 'body')
     fr = RUST
     R.lathe([(0, 0), (.98, 0), (.98, .12), (.90, .15), (.90, .42), (.96, .44), (.96, .56), (.80, .56), (.78, .50)], (0, 0, 0), bone='root', mat='metal', tint=fr, n=22, wob=.004); R.lathe([(.80, 2.70), (.96, 2.70), (.96, 2.82), (.88, 2.85), (.70, 3.02), (.30, 3.08), (.30, 3.16), (.16, 3.16), (.16, 3.26), (0, 3.26)], (0, 0, 0), mat='metal', tint=(.38, .31, .25), n=22, wob=.004); R.lathe([(.755, 1.60), (.83, 1.60), (.83, 1.68), (.755, 1.68)], (0, 0, 0), mat='metal', tint=fr, n=22)
     for k in range(6): a = math.radians(60 * k); d = V(math.cos(a), math.sin(a), 0); R.beam(d * .87 + V(0, 0, .5), d * .87 + V(0, 0, 2.75), .035, .055, 'root', tint=(.40, .28, .20), up=d); R.bolts([d * .925 + V(0, 0, z) for z in (.64, 1.64, 2.62)], d, .02, 'root'); a2 = a + .26; R.bolts([V(math.cos(a2) * .97, math.sin(a2) * .97, z) for z in (.50, 2.76)], V(math.cos(a2), math.sin(a2), 0), .024, 'root'); a2 = a - .26; R.bolts([V(math.cos(a2) * .97, math.sin(a2) * .97, z) for z in (.50, 2.76)], V(math.cos(a2), math.sin(a2), 0), .024, 'root')
@@ -219,7 +219,7 @@ def tank_thing():
     for x in (1, -1): b.ell(F + V(x * .082, -.135, .045), (.052, .05, .040), 'face', carve=True, tint=(.16, .17, .12), k=.04); b.ell(F + V(x * .082, -.085, .045), (.040, .040, .036), 'face', tint=(.70, .70, .58), k=.004); b.ell(F + V(x * .115, -.115, -.07), (.045, .04, .035), 'face', tint=S, k=.06)
     b.chain([F + V(0, -.165, .06), F + V(.005, -.185, -.02), F + V(.005, -.178, -.045)], [.015, .020, .026], 'face', tint=S, k=.03); b.ell(F + V(.01, -.17, -.145), (.055, .05, .017), 'face', carve=True, tint=(.13, .12, .09), k=.02); b.chain([F + V(-.06, -.125, -.125), F + V(.01, -.165, -.118), F + V(.075, -.12, -.13)], [.012, .017, .012], 'face', tint=(.54, .52, .43), k=.02); b.chain([F + V(-.05, -.12, -.17), F + V(.015, -.155, -.178), F + V(.065, -.115, -.17)], [.012, .018, .012], 'face', tint=(.54, .52, .43), k=.02)
     b.chain([(.04, -.45, 1.80), (.06, -.50, 1.55), (0, -.52, 1.25), (-.06, -.50, .95), (.02, -.45, .62)], [.10, .16, .17, .15, .08], 'body', tint=np.array(S) * .82, d=('rib', .016, 5), k=.08)
-    for x, hb, pw, el, yaw in ((1, 'hL', V(.41, -.678, 1.42), V(.46, -.42, 1.12), 32), (-1, 'hR', V(-.40, -.683, 1.80), V(-.50, -.36, 1.45), -31)):
+    for x, hb, pw, el, yaw in ((1, 'hL', V(.27, -.742, 1.36), V(.40, -.46, 1.08), 20), (-1, 'hR', V(-.25, -.748, 1.80), V(-.42, -.42, 1.45), -19)):
         b.chain([(x * .18, -.42, 1.62), el, pw + V(0, .03, -.10)], [.055, .045, .035], ['body', hb], tint=np.array(S) * .85, k=.05); M = rotm((0, 0, yaw)); b.ell(pw, (.075, .030, .085), hb, rot=(0, 0, yaw), tint=S, k=.03)
         for i in range(5): a = math.radians((-62, -20, -4, 12, 28)[i] * -x); L = (.15, .23, .26, .235, .18)[i]; s0 = pw + M @ V((i - 2.2) * -.030 * -x, 0, .06 if i else -.02); d = V(math.sin(a), 0, math.cos(a)); pts = [s0, s0 + M @ (d * L * .5 + V(0, -.004, 0)), s0 + M @ (d * L + V(0, .010, 0))]; b.chain(pts, [.020, .0165, .018], hb, tint=np.array(S) * 1.05, k=.012); b.ell(pts[-1], (.021, .016, .023), hb, tint=(.68, .66, .54), k=.01)
     g2 = g.uniform(0, 1, 14)
@@ -243,7 +243,7 @@ def facebase(c, J, tint, R, bone='head', lens=True, nose=1., cell=.0085):
 def felthat(q, at, r, tint, tilt=(8, 3, 0), crown=.95, brim=1.62, bone='head'):
     R = rotm(tilt); p = lambda *a: np.asarray(at) + R @ (V(*a) * r); o = dict(tint=tint, bone=bone); q.ell(at, V(brim, brim * 1.08, .07) * r, rot=tilt, d=('lump', .05 * r, 1.4 / r), k=.02, **o); q.cap(p(0, 0, .12), p(0, .03, crown), .96 * r, .78 * r, flat=.9, k=.03, d=('lump', .03 * r, 2 / r), **o); q.cap(p(0, -.7, crown + .72), p(0, .55, crown + .62), .24 * r, bone=bone, carve=True, k=.12 * r, tint=tint); [q.ell(p(x * .62, -.72, crown + .28), V(.22, .35, .30) * r, bone, carve=True, k=.15 * r, tint=tint) for x in (1, -1)]; q.ell(p(0, 0, .24), V(.93, 1.0, .14) * r, rot=tilt, tint=np.array(tint) * .45, bone=bone, k=.004)
 def the_inspector():
-    c = Creature('factory-the-inspector', 3.4, 8000, seed=191, near='tilt'); J = biped(c, 3.2, arm=1.03, hunch=7, shoulder=.92, neck=1.25, spread=5, elbow=12, asym=.04, finger=1.25); u = J['u']; n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']
+    c = Creature('factory-the-inspector', 3.4, 7000, seed=191, near='tilt'); J = biped(c, 3.2, arm=1.03, hunch=7, shoulder=.92, neck=1.25, spread=5, elbow=12, asym=.04, finger=1.25); u = J['u']; n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']
     fo, ha, el = J['fore.L'].copy(), J['hand.L'].copy(), None
     a = J['arm.L']; f2 = a + V(.09, .02, -.27) * u; w2 = ch + V(.02, -.245, .035) * u; d = unit(w2 - f2); p2 = w2 + d * .10 * u; nw = {'fore.L': f2, 'hand.L': w2, 'palm.L': p2}
     for i in range(5): b = p2 + V(-.0, -.012, (.045 if i == 0 else (2.5 - i) * .021)) * u - d * (.05 * u if i == 0 else 0); t = unit(d + V(-.2, .28 if i else -.05, .6 if i == 0 else 0)); nw[f'f{i}.L'] = b; nw[f't{i}.L'] = b + t * [.065, .085, .095, .088, .068][i] * 1.2 * u
@@ -257,24 +257,24 @@ def the_inspector():
     q.ell(hp + V(0, 0, .055) * u, V(.172, .146, .021) * u, 'hips', tint=np.array(T) * .75, k=.005); q.box(hp + V(-.02, -.146, .055) * u, V(.024, .008, .026) * u, .004, 'hips', mat='metal', tint=(.4, .34, .25), k=.003)
     for x in (1, -1): q.box(hp + V(x * .115, -.155, -.12) * u, V(.052, .010, .022) * u, .006, 'hips', (0, x * 12, x * 32), tint=np.array(T) * .82, k=.004)
     for z in (.36, .20, -.10, -.28, -.46): R.lathe([(.020, 0), (.020, .010), (.013, .014), (0, .010)], hp + V(.035, -.158 if z < .1 else -.150, z * .55) * u, (0, -1, 0), 'hips' if z < .1 else 'spine', 'metal', (.10, .09, .09), n=10)
-    facebase(c, J, (.60, .56, .50), R); fh = c.part('hat', 'cloth', .012, .4, k=.02); felthat(fh, h + V(0, .004, .140) * u, .083 * u, (.27, .26, .25), tilt=(9, 4, 0)); c.eye(h + V(0, .05, .1) * u, .004, 'head')
+    facebase(c, J, (.60, .56, .50), R); fh = c.part('hat', 'cloth', .012, .4, k=.02); felthat(fh, h + V(0, .004, .140) * u, .083 * u, (.27, .26, .25), tilt=(9, 4, 0)); 
     # clipboard held to the chest, face outward; pencil hand hangs
     cp = w2 + V(-.045, -.048, .02) * u; rt = (-7, 9, 4); M = rotm(rt); R.box(cp, V(.118, .008, .160) * u, 'hand.L', 'metal', (.36, .24, .15), rot=rt, b=.006)
-    for k, (dx, dz, ry) in enumerate(((0, 0, 0), (.012, -.006, 3), (-.008, -.004, -2.5))): R.box(cp + M @ V(dx, -.0105 - .002 * k, dz - .008) * u, V(.105, .001, .143) * u, 'hand.L', 'porcelain', (.62, .58, .47), R=M @ rotm((0, ry, 0)), b=.001)
-    for k in range(9): R.box(cp + M @ V(-.03 + .012 * (k % 3), -.0165, .095 - .022 * k) * u, V(.055 - .012 * (k % 3), .0006, .0025) * u, 'hand.L', 'porcelain', (.14, .13, .12), R=M, b=.0005)
+    for k, (dx, dz, ry) in enumerate(((0, 0, 0), (.012, -.006, 3), (-.008, -.004, -2.5))): R.box(cp + M @ V(dx, -.0105 - .002 * k, dz - .008) * u, V(.105, .001, .143) * u, 'hand.L', 'cloth', (.66, .62, .50), R=M @ rotm((0, ry, 0)), b=.001)
+    for k in range(9): R.box(cp + M @ V(-.03 + .012 * (k % 3), -.0165, .095 - .022 * k) * u, V(.055 - .012 * (k % 3), .0006, .0025) * u, 'hand.L', 'cloth', (.14, .13, .12), R=M, b=.0005)
     R.box(cp + M @ V(0, -.018, .150) * u, V(.045, .008, .014) * u, 'hand.L', 'metal', (.5, .46, .4), R=M); g_ = J['palm.R']; R.tube([g_ + V(.0, -.10, -.02), g_ + V(.02, -.02, -.20)], .010, 'hand.R', 'metal', (.45, .30, .10), n=6, sub=1); R.done(.55)
     c.anim('near', 4, lambda p: {'arm.R': (-34 * hold(p), 0, 0), 'fore.R': (-72 * hold(p), 0, 34 * hold(p)), 'hand.R': (6 * S_(p, 9) * hold(p), 0, 6 * S_(p, 7) * hold(p)), 'arm.L': (9 * hold(p), 4 * hold(p), 0), 'fore.L': (14 * hold(p), 0, 0), 'head': (9 * twitch(p, .5, .08), 0, 0)}); return c.finish()
 
 # ---------- 20 Bald Boar ----------
 def bald_boar():
-    c = Creature('factory-bald-boar', 2.1, 8000, seed=201); T = (.47, .43, .40); J = quadruped(c, 1.62, length=1.25, legs=.50, neck=.32, neckup=8, headlen=.52, tail=.35, tailup=-35, girth=1.42, thin=1.1, foot='hoof', mat='skin', tint=T, ribs=.15); q = c.parts[0]; q.cell = .013; h, no = J['head'], J['nose']; beasthead(c, 'boar', h, no, q, mat='skin', tint=T, ears=1.1, eyes=(.8, .6, .35))
+    c = Creature('factory-bald-boar', 2.1, 7000, seed=201); T = (.47, .43, .40); J = quadruped(c, 1.62, length=1.30, legs=.44, neck=.30, neckup=2, headlen=.66, tail=.35, tailup=-35, girth=1.5, thin=1.1, foot='hoof', mat='skin', tint=T, ribs=.15); q = c.parts[0]; q.cell = .013; h, no = J['head'], J['nose']; beasthead(c, 'boar', h, no, q, mat='skin', tint=T, ears=1.1, eyes=(.8, .6, .35))
     FO = []; d = ('wrinkle', .018, 5); B = {k: c.bones[k]['h'] for k in ('hips', 'spine', 'chest', 'neck', 'neck2')}; ch, hp, nk = B['chest'], B['hips'], B['neck']
     for i, (p0, bn, a0, a1, rr) in enumerate(((lerp(ch, nk, .15), 'chest', -140, 150, .050), (lerp(ch, nk, .50), 'chest', -165, 130, .060), (lerp(ch, nk, .85), 'neck', -140, 170, .062), (lerp(nk, h, .30), 'neck', -170, 160, .052), (lerp(nk, h, .62), 'neck2', -150, 150, .042), (lerp(hp, ch, .42), 'spine', 35, 150, .045), (lerp(hp, ch, .30), 'spine', -150, -30, .045), (lerp(hp, ch, .10), 'hips', 40, 160, .050), (lerp(hp, ch, .02), 'hips', -160, -45, .050))):
         P = []
         for t in np.linspace(a0, a1, 13): r = math.radians(t); d_ = V(math.sin(r), 0, math.cos(r)); P.append(hit(q, p0 + d_ * 1.3 + V(0, .10 * math.sin(r * 1.5 + i) + .05 * math.sin(3 * r + 2 * i), 0), -d_, 1.3) + d_ * (-.012 + .025 * (math.cos(r) < -.3)))
         L_ = len(P); FO.append((P, [rr * (.35 + .65 * math.sin(math.pi * (.08 + .84 * j / (L_ - 1)))) for j in range(L_)], bn))
     for i, (P, rs, bn) in enumerate(FO): q.chain(P, rs, bn, tint=np.array(T) * (.86 + .06 * (i % 3)), d=('wrinkle', .010, 8), k=.060)
-    q.chain([ch + V(0, .05, .44), lerp(ch, nk, .5) + V(0, 0, .48), nk + V(0, 0, .40)], [.12, .15, .10], 'chest', tint=np.array(T) * .9, k=.16, d=('lump', .02, 5))
+    q.chain([ch + V(0, .35, .24), ch + V(0, 0, .30), lerp(ch, nk, .6) + V(0, 0, .30), lerp(nk, h, .4) + V(0, 0, .20)], [.10, .15, .16, .10], 'chest', tint=np.array(T) * .9, k=.16, d=('lump', .02, 5))
     for s_, x in (('L', 1), ('R', -1)):
         for l, w0, foot in (('fleg', .19, 'ffoot.'), ('hleg', .23, 'hfoot.')):
             p0, p1, p2 = (c.bones[f'{l}{k}.{s_}']['h'] for k in range(3)); p3 = c.bones[f'{l}2.{s_}']['t']; q.ell(lerp(p0, p1, .35), (w0 * .78, w0 * 1.15, w0 * 1.35), f'{l}0.{s_}', tint=T, k=.10, d=CR(.014, 5)); q.chain([lerp(p0, p1, .4), p1, p2, lerp(p2, p3, .8)], [w0 * .62, .105, .070, .062], [f'{l}0.{s_}', f'{l}1.{s_}', f'{l}2.{s_}'], tint=np.array(T) * .92, k=.05, d=('wrinkle', .010, 7))
@@ -292,12 +292,12 @@ def drum(R, at, ax, s, bone, tint, mat='metal', lid=True, open_=False):
 def plate(R, a, b, ra, rb, t0, t1, bone, tint, th=.03, n=8, front=(0, -1, 0), mat='metal', bolts=0, flare=0.):
     """Bent steel plate around the axis a->b, from angle t0 to t1 (0 = front, + = its left), with thickness and bolts."""
     a, b = np.asarray(a, 'f8'), np.asarray(b, 'f8'); ax = unit(b - a); F = unit(np.asarray(front, 'f8') - ax * (ax @ np.asarray(front, 'f8'))); S = np.cross(ax, F); S = S if S @ V(1, 0, 0) >= -1e-6 else -S; t = np.radians(np.linspace(t0, t1, n)); D = F[None] * np.cos(t)[:, None] + S[None] * np.sin(t)[:, None]; g = R.c.rng; j = g.normal(0, .012, (n, 2)) * (ra + rb)
-    O = [p + D * (r + j[:, :1] * .4) + ax * j[:, 1:] for p, r in ((a, ra), (b, rb))]; I = [o - D * th for o in O]; v = np.concatenate(O + I); nn = np.concatenate([np.tile(D, (2, 1)), -np.tile(D, (2, 1))]); m = 2 * n; f = []
-    for q in range(n - 1): f += [(q, q + 1, q + n + 1), (q, q + n + 1, q + n), (m + q, m + q + n + 1, m + q + 1), (m + q, m + q + n, m + q + n + 1)]
-    R.add(mat, v, nn, f, tint, bone)
-    for (p, q, d) in ((O[0], I[0], -ax), (O[1], I[1], ax)): R.add(mat, np.concatenate([p, q]), np.tile(d, (2 * n, 1)), [t_ for i in range(n - 1) for t_ in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))], np.array(tint) * 1.2, bone)
-    for i, sg in ((0, -1), (n - 1, 1)): e = np.array([O[0][i], O[1][i], I[0][i], I[1][i]]); R.add(mat, e, np.tile(unit(np.cross(ax, D[i])) * sg, (4, 1)), [(0, 1, 3), (0, 3, 2)], np.array(tint) * 1.2, bone)
-    for i in range(bolts): k = int(round((i + .5) / bolts * (n - 1))); [R.bolts([lerp(O[w][k], O[1 - w][k], .10)], D[k], .016 * R.c.height / 4, bone) for w in (0, 1)]
+    O = [p + D * (r + j[:, :1] * .4) + ax * j[:, 1:] for p, r in ((a, ra), (b, rb))]; I = [o - D * th for o in O]; v = np.concatenate(O + I); nn = np.concatenate([np.tile(D, (2, 1)), -np.tile(D, (2, 1))]); m = 2 * n; f = []; shut = abs(t1 - t0) >= 200   # closed round a limb: the inside is never seen
+    for q in range(n - 1): f += [(q, q + 1, q + n + 1), (q, q + n + 1, q + n)] + ([] if shut else [(m + q, m + q + n + 1, m + q + 1), (m + q, m + q + n, m + q + n + 1)])
+    R.add(mat, v[:m] if shut else v, nn[:m] if shut else nn, f, tint, bone)
+    for (p, q, d) in ((O[0], I[0], -ax), (O[1], I[1], ax)): R.add(mat, np.concatenate([p, q]), np.tile(d, (2 * n, 1)), [t_ for i in range(n - 1) for t_ in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))], np.array(tint) * V(1.55, 1.22, 1.0), bone)
+    for i, sg in ((0, -1), (n - 1, 1)): e = np.array([O[0][i], O[1][i], I[0][i], I[1][i]]); R.add(mat, e, np.tile(unit(np.cross(ax, D[i])) * sg, (4, 1)), [(0, 1, 3), (0, 3, 2)], np.array(tint) * V(1.55, 1.22, 1.0), bone)
+    for i in range(bolts): k = int(round((i + .5) / bolts * (n - 1))); [R.bolts([lerp(O[w][k], O[1 - w][k], .10)], D[k], .016 * R.c.height / 4, bone) for w in ((0, 1) if n > 7 else (1,))]
 def truss(R, a, b, w0, w1, n, bone, tint, r=.03, up=(0, 0, 1)):
     """Lattice girder: three chords and zigzag bars."""
     a, b = np.asarray(a, 'f8'), np.asarray(b, 'f8'); B = basis(b - a, up); C = [[lerp(a, b, i / n) + (B[:, 0] * math.cos(t) + B[:, 1] * math.sin(t)) * lerp(w0, w1, i / n) for i in range(n + 1)] for t in (.52, 2.62, 4.71)]
@@ -356,12 +356,12 @@ def cable_mother():
         P = [J['clav.' + s], J['arm.' + s], lerp(J['arm.' + s], J['fore.' + s], .5), J['fore.' + s], lerp(J['fore.' + s], J['hand.' + s], .5), J['hand.' + s], J['palm.' + s]]; bs = ['clav.' + s, 'arm.' + s, 'arm.' + s, 'fore.' + s, 'fore.' + s, 'hand.' + s, 'hand.' + s]; q.chain(P, np.array([.04, .034, .028, .026, .022, .018, .020]) * u, bs[:-1], tint=(.09, .09, .09), k=.02)
         for i in range(7): a0 = i * .9 + g.uniform(-.2, .2); tw = 1.0 if i < 4 else -.8; R.tube([p + V(math.cos(a0 + tw * j), math.sin(a0 + tw * j), .15) * u * [.045, .046, .040, .038, .032, .026, .022][j] for j, p in enumerate(P)], .0125 * u * g.uniform(.7, 1.2), bs, 'rubber', col(), n=5, sub=2)
         for i in range(5):
-            b, t = J[f'f{i}.{s}'], J[f't{i}.{s}']; fb = f'f{i}.{s}'; pm = lerp(J['hand.' + s], J['palm.' + s], .4); R.tube([pm, lerp(pm, b, .8), b, lerp(b, t, .6)], .0125 * u, ['hand.' + s, 'hand.' + s, fb, fb], 'rubber', col(), n=6, sub=2); e = lerp(b, t, .58); [R.tube([e, e + (t - b) * .30 + g.normal(0, .006, 3), e + (t - b) * .62 + g.normal(0, .018, 3)], (.0048 * u, .0022 * u), fb, 'metal', (.58, .33, .18), n=3, sub=1) for _ in range(3)]
-    for i in range(24):   # cables over chest, waist and down into the skirt and the train
-        a = 6.283 * i / 24 + g.uniform(-.1, .1); e = V(math.sin(a), -math.cos(a), 0); f = lambda r, z, y=0.: V(e[0] * r * u, e[1] * r * u * .92 + y, z); back = max(0, -e[1]) if False else max(0, e[1]); L = 1.1 + 2.0 * back * g.uniform(.7, 1.2) + g.uniform(0, .5); far = unit(e + V(g.uniform(-.3, .3), .55, 0)); gz = f(.33 + .04 * g.random(), .05, .12)
+            b, t = J[f'f{i}.{s}'], J[f't{i}.{s}']; fb = f'f{i}.{s}'; pm = lerp(J['hand.' + s], J['palm.' + s], .4); R.tube([pm, lerp(pm, b, .8), b, lerp(b, t, .6)], .0125 * u, ['hand.' + s, 'hand.' + s, fb, fb], 'rubber', col(), n=6, sub=2); e = lerp(b, t, .58); [R.tube([e, e + (t - b) * .30 + g.normal(0, .006, 3), e + (t - b) * .62 + g.normal(0, .018, 3)], (.0048 * u, .0022 * u), fb, 'metal', (.58, .33, .18), n=3, sub=1) for _ in range(2)]
+    for i in range(20):   # cables over chest, waist and down into the skirt and the train
+        a = 6.283 * i / 20 + g.uniform(-.1, .1); e = V(math.sin(a), -math.cos(a), 0); f = lambda r, z, y=0.: V(e[0] * r * u, e[1] * r * u * .92 + y, z); back = max(0, -e[1]) if False else max(0, e[1]); L = 1.1 + 2.0 * back * g.uniform(.7, 1.2) + g.uniform(0, .5); far = unit(e + V(g.uniform(-.3, .3), .55, 0)); gz = f(.33 + .04 * g.random(), .05, .12)
         pts = [f(.115, n[2] - .06 * u, n[1]), f(.125, ch[2], ch[1]), f(.105, J['spine'][2], J['spine'][1]), f(.145, hp[2] - .04 * u, hp[1]), f(.205 + .02 * g.random(), hp[2] * .62, .02), f(.27, hp[2] * .22, .07), gz, gz + far * L * .5 + V(0, 0, -.01), gz + far * L + V(g.uniform(-.3, .3), g.uniform(-.2, .2), -.015)]; R.tube(pts, [.012 * u, .013 * u, .013 * u] + [.017 * u * g.uniform(.7, 1.35)] * 6, ['chest', 'chest', 'spine', 'hips', 'hips', 'hips', 'root', 'root', 'root'], 'rubber', col(), n=5, sub=2)
         if i % 3 == 0: p, d = pts[-1], unit(pts[-1] - pts[-2]); [R.tube([p, p + d * .10 + g.normal(0, .02, 3), p + d * .2 + g.normal(0, .05, 3)], .008, 'root', 'metal', (.58, .33, .18), n=3, sub=1) for _ in range(3)]
-    for i in range(78):   # hair of wires over the face
+    for i in range(62):   # hair of wires over the face
         a = g.uniform(-2.7, 2.7); top = m + V(math.sin(a) * .045, -math.cos(a) * .05, .100) * u; r1 = g.uniform(.088, .105); e = V(math.sin(a), -math.cos(a), 0); L = g.uniform(.35, .95) * (1.15 if abs(a) > 1 else .85); p1 = m + (e * V(.9, 1.12, 0) * r1 + V(0, 0, .03)) * u; p2 = m + (e * V(1.0, 1.15, 0) * (r1 + .012) + V(g.uniform(-.01, .01), 0, -.10)) * u; p3 = V(p2[0] * 1.35 + g.uniform(-.05, .05), min(p2[1], p2[1]) - .06 * (e[1] < 0) + .10 * (e[1] > .2), p2[2] - .30 * L * u); p4 = p3 + V(g.uniform(-.05, .05), g.uniform(-.04, .06), -.34 * L * u)
         R.tube([top, p1, p2, p3, p4], [.0045 * u, .0048 * u, .0045 * u, .004 * u, .003 * u], ['head', 'head', 'head', 'neck' if L < .6 else 'chest', 'chest'], 'rubber', K[int(g.choice([0, 1, 2, 2, 0, 3, 5]))], n=3, sub=2)
         if i % 4 == 0: R.tube([p4, p4 + V(g.uniform(-.02, .02), -.01, -.09)], .004 * u, 'chest', 'metal', (.58, .33, .18), n=3, sub=1)
@@ -458,7 +458,7 @@ def the_night_crew():
 
 # ---------- 26 The Core ----------
 def the_core():
-    c = Creature('factory-the-core', 4.8, 14000, seed=261); g = c.rng; R = Raw(c); c.bone('mass', (0, .3, 1.2), (0, .3, 3)); E = V(0, -.95, 2.35); H_ = E + V(0, .55, 0); TL = 66; RY = rotm((0, TL, 0)); X_ = lambda x, y, z: H_ + RY @ V(x, y, z); c.bone('lidU', H_, H_ + V(0, -1, .5), 'mass'); c.bone('lidD', H_, H_ + V(0, -1, -.5), 'mass'); c.bone('iris', E + V(0, .3, 0), E, 'mass')
+    c = Creature('factory-the-core', 4.8, 12500, seed=261); g = c.rng; R = Raw(c); c.bone('mass', (0, .3, 1.2), (0, .3, 3)); E = V(0, -.95, 2.35); H_ = E + V(0, .55, 0); TL = 66; RY = rotm((0, TL, 0)); X_ = lambda x, y, z: H_ + RY @ V(x, y, z); c.bone('lidU', H_, H_ + V(0, -1, .5), 'mass'); c.bone('lidD', H_, H_ + V(0, -1, -.5), 'mass'); c.bone('iris', E + V(0, .3, 0), E, 'mass')
     T = np.array((.25, .235, .22)); q = c.part('heap', 'stone', .030, 1., k=.20); D = CR(.06, 1.7)
     for p, r in (((0, .55, 1.5), (2.0, 1.65, 1.9)), ((-1.25, .35, .9), (1.2, 1.2, 1.1)), ((1.35, .45, .8), (1.15, 1.2, 1.0)), ((.35, .8, 3.1), (1.15, 1.0, 1.15)), ((-.75, .75, 2.9), (.85, .85, .9)), ((.2, .9, 4.1), (.62, .58, .62)), ((0, -.9, .55), (1.5, .95, .62))): q.ell(p, r, 'mass', tint=T * g.uniform(.85, 1.15), d=D)
     for i in range(17):   # flows that ran down and set
@@ -496,7 +496,7 @@ def the_core():
 
 # ---------- 27 Smokestack Man ----------
 def smokestack_man():
-    c = Creature('factory-smokestack-man', 6.4, 14000, seed=271, near='lean'); J = biped(c, 5.55, arm=1.22, leg=.93, hunch=19, shoulder=1.22, neck=.6, head=.8, spread=10, elbow=20, knee=9, finger=1.7, asym=.09, step=2.6); u = J['u']; g = c.rng; R = Raw(c); n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']; Br = (.43, .285, .22); Co = np.array((.41, .40, .37)); q = c.part('core', 'concrete', .026, 1., k=.12); D = CR(.045, 1.6); D2 = ('crack', .045, 1.5); ck = lambda p, r_, b: q.ell(p, r_, b, carve=True, tint=(.24, .22, .19), k=.05, d=('lump', .03, 6)); BK = dict(course=.125, wide=.34)
+    c = Creature('factory-smokestack-man', 6.4, 11800, seed=271, near='lean'); J = biped(c, 5.55, arm=1.22, leg=.93, hunch=19, shoulder=1.22, neck=.6, head=.8, spread=10, elbow=20, knee=9, finger=1.7, asym=.09, step=2.6); u = J['u']; g = c.rng; R = Raw(c); n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']; Br = (.31, .258, .232); Co = np.array((.41, .40, .37)); q = c.part('core', 'concrete', .026, 1., k=.12); D = CR(.045, 1.6); D2 = ('crack', .045, 1.5); ck = lambda p, r_, b: q.ell(p, r_, b, carve=True, tint=(.24, .22, .19), k=.05, d=('lump', .03, 6)); BK = dict(course=.138, wide=.375)
     for s, x in (('L', 1), ('R', -1)):
         t, k, a, o = J['thigh.' + s], J['shin.' + s], J['foot.' + s], J['toe.' + s]; R.bricks(lerp(t, k, .02), lerp(t, k, .90), .098 * u, .078 * u, 'thigh.' + s, tint=Br, miss=.07, **BK); q.ell(k + V(0, -.01, 0) * u, V(.090, .092, .075) * u, 'shin.' + s, tint=Co * .95, d=D); q.chain([k, lerp(k, a, .5) + V(0, .012, 0) * u, a + V(0, 0, .02) * u], np.array([.082, .068, .074]) * u, 'shin.' + s, tint=Co, d=D2, k=.10); f = unit((o - a) * V(1, 1, 0)); y = math.degrees(math.atan2(f[0], -f[1]))
         q.box(V(a[0], a[1], .050 * u) + f * .055 * u, V(.076, .130, .050) * u, .09, 'foot.' + s, (0, 0, y), tint=Co * .82, d=D2, k=.10); ck(V(a[0], a[1], .07 * u) + f * .18 * u + V(x * .05 * u, 0, 0), V(.05, .05, .05) * u, 'foot.' + s)
@@ -514,59 +514,58 @@ def smokestack_man():
     for s, x in (('L', 1), ('R', -1)):
         a, f, w, p = J['arm.' + s], J['fore.' + s], J['hand.' + s], J['palm.' + s]; R.bricks(lerp(a, f, .10), lerp(a, f, .93), .066 * u, .054 * u, 'arm.' + s, tint=Br, miss=.07, **BK); q.ell(f, V(.068, .070, .066) * u, 'fore.' + s, tint=Co * .85, d=D); q.chain([f, lerp(f, w, .45) + V(0, .01, 0) * u, lerp(f, w, .98)], np.array([.060, .052, .044]) * u, 'fore.' + s, tint=Co, d=D2, k=.08); q.chain([w, lerp(w, p, .9)], [.040 * u, .052 * u], 'hand.' + s, tint=Co * .85, d=D, k=.06); q.ell(lerp(w, p, .8), V(.034, .070, .052) * u, 'hand.' + s, tint=Co * .85, d=('crack', .02, 4), k=.05)
         for i in range(5):
-            b, t = J[f'f{i}.{s}'], J[f't{i}.{s}']; pm = lerp(w, p, .75); fb = f'f{i}.{s}'; d = unit(t - b); sd = V(0, (i - 2) * .012, 0) * u; P = [lerp(pm, b, .6), b + sd, lerp(b, t, .5) + sd * 1.5 + V(x * .05, .02, 0), t + sd + V(-x * .02, -.02, 0), t + d * .03 * u + V(-x * .13, -.07, .02)]; R.tube(P, np.array([.012, .012, .0115, .011, .0095]) * u, ['hand.' + s, fb, fb, fb, fb], 'metal', (.40, .29, .22), n=6, sub=3)
-            for v in (.2, .45, .7, .92): e = lerp(P[1], P[2], v * 2) if v < .5 else lerp(P[2], P[3], v * 2 - 1); R.lathe([(.010 * u, -.004 * u), (.0148 * u, 0), (.010 * u, .004 * u)], e, d, fb, 'metal', (.36, .26, .2), n=6)
+            b, t = J[f'f{i}.{s}'], J[f't{i}.{s}']; pm = lerp(w, p, .75); fb = f'f{i}.{s}'; d = unit(t - b); sd = V(0, (i - 2) * .012, 0) * u; P = [lerp(pm, b, .6), b + sd, lerp(b, t, .5) + sd * 1.5 + V(x * .05, .02, 0), t + sd + V(-x * .02, -.02, 0), t + d * .03 * u + V(-x * .13, -.07, .02)]; R.tube(P, np.array([.012, .012, .0115, .011, .0095]) * u, ['hand.' + s, fb, fb, fb, fb], 'metal', (.36, .285, .23), n=6, sub=2)
+            for v in (.2, .5, .8): e = lerp(P[1], P[2], v * 2) if v < .5 else lerp(P[2], P[3], v * 2 - 1); R.lathe([(.010 * u, -.004 * u), (.0148 * u, 0), (.010 * u, .004 * u)], e, d, fb, 'metal', (.36, .26, .2), n=6)
         for i in range(2): e = lerp(f, w, .3 + .3 * i) + V(x * .045, -.03, 0) * u; ck(e, V(.03, .03, .04) * u, 'fore.' + s); R.tube([e + V(0, 0, .16), e + V(x * .03, -.02, 0), e + V(0, 0, -.16)], .016, 'fore.' + s, 'metal', RUST, n=5, sub=2)
     # head: the broken chimney, soot towards the top
     B0, ax = n + V(0, -.02, .015) * u, unit(V(.06, -.20, 1)); L = 1.72; r0, r1 = .112 * u, .080 * u; B1 = B0 + ax * L; FR = lambda a, z, r: B0 + ax * z + V(math.sin(a), -math.cos(a), 0) * r; EY = [(-.40, .74), (.42, .70)]; ep = [FR(a, z, lerp(r0, r1, z / L)) for a, z in EY]; mo = FR(.02, .32, r0)
-    R.bricks(B0, B1, r0, r1, 'head', tint=Br, course=.115, wide=.29, miss=.012, top=.46, soot=.80, core=(.10, .09, .08), skip=lambda p: any(np.linalg.norm((p - e) * V(1, 1, 1.15)) < .105 for e in ep) or (abs(p[2] - mo[2]) < .062 and abs(p[0] - mo[0]) < .27 and p[1] < B0[1])); R.lathe([(r1 - .03, L - .62), (0, L - .60)], B0, ax, 'head', 'black', (.02, .02, .02), n=12)
-    for e in ep: c.eye(e + V(0, .045, -.01), .021, 'head', (.5, .5, .42))
+    R.bricks(B0, B1, r0, r1, 'head', tint=Br, course=.122, wide=.31, miss=.012, top=.46, soot=.84, core=(.10, .09, .08), skip=lambda p: any(np.linalg.norm((p - e) * V(1, 1, 1.15)) < .105 for e in ep) or (abs(p[2] - mo[2]) < .062 and abs(p[0] - mo[0]) < .27 and p[1] < B0[1])); R.lathe([(r1 - .03, L - .62), (0, L - .60)], B0, ax, 'head', 'black', (.02, .02, .02), n=12)
+    for e in ep: c.eye(e + V(0, .012, -.01), .026, 'head', (.6, .6, .5))
     [R.lathe([(r + .022, -.04), (r + .045, -.04), (r + .045, .04), (r + .022, .04)], B0 + ax * z, ax, 'head', 'metal', (.30, .24, .20), n=16) for z, r in ((.10, r0 - .003), (.98, lerp(r0, r1, .57)))]
     for i in range(6): z = .14 + .19 * i; r = lerp(r0, r1, z / L) + .02; R.tube([FR(1.25, z, r), FR(1.28, z, r + .12), FR(1.60, z, r + .12), FR(1.63, z, r)], .013, 'head', 'metal', (.36, .28, .22), n=4, sub=1)
     R.tube([FR(2.6, .0, r0 + .06), FR(2.6, 1.0, r1 + .08), FR(2.55, 2.0, r1 + .05)], .013, 'head', 'metal', (.35, .3, .26), n=4, sub=1); q.ell(B0 + V(0, .01, .02), V(.145, .140, .055) * u, 'chest', tint=Co * .92, d=D)
     R.tube([hp + V(.10, .16, -.02) * u, ch + V(.10, .20, .0) * u, n + V(.10, .16, .06) * u, n + V(.08, .10, .14) * u], .055, ['hips', 'chest', 'chest', 'chest'], 'metal', (.36, .29, .24), n=8); R.tube([hp + V(-.17, -.08, .05) * u, ch + V(-.185, -.05, -.05) * u, ch + V(-.17, -.08, .10) * u, sR + V(.03, -.05, -.04) * u], .033, ['hips', 'spine', 'chest', 'chest'], 'metal', (.33, .27, .22), n=7)
-    top = B1 - ax * .35; k = 230; t = g.random(k) ** 1.25; at = np.stack([top[0] + .10 * np.sin(5 * t) + .55 * t ** 2 + g.normal(0, 1, k) * (.05 + .13 * t), top[1] + .9 * t ** 1.5 + g.normal(0, 1, k) * (.05 + .13 * t), top[2] + 1.55 * t], 1); c.cards('card_hair', at, V(.20, .45, 1), (.05, .42), 'head', (.20, .20, .198), -.15, 1, .28)
     R.done(.45); c.dirt = .4; c.anim('near', 5, lambda p: {'head': (12 * hold(p), 0, 0), 'spine': (5 * hold(p), 0, 0)}); return c.finish()
 def R_(d):   # degrees that turn the z axis into direction d
     d = unit(d); d = d if d[2] > 0 else -d; return (math.degrees(math.asin(-d[1])), math.degrees(math.atan2(d[0], d[2])), 0)
 
 # ---------- 28 The Rust King ----------
 def the_rust_king():
-    c = Creature('factory-the-rust-king', 5.4, 14000, seed=281, near='rise'); J = biped(c, 4.95, arm=1.08, hunch=11, shoulder=1.30, neck=.9, head=.95, spread=13, elbow=18, finger=1.3, asym=.05, step=2.1); u = J['u']; g = c.rng; R = Raw(c); n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']; q = c.part('body', 'metal', .024, .75, k=.05); Dk = (.17, .14, .12); D = ('twist', .012, 6)
-    TN = [(.46, .29, .19), (.38, .25, .18), (.52, .33, .20), (.33, .26, .22), (.42, .33, .25)]; tn = lambda: TN[int(g.integers(5))]
+    c = Creature('factory-the-rust-king', 5.4, 10300, seed=281, near='rise'); J = biped(c, 4.95, arm=1.08, hunch=11, shoulder=1.30, neck=.9, head=.95, spread=13, elbow=18, finger=1.3, asym=.05, step=2.1); u = J['u']; g = c.rng; R = Raw(c); n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']; q = c.part('body', 'metal', .024, .75, k=.05); Dk = (.17, .14, .12); D = ('twist', .012, 6)
+    TN = [(.32, .25, .20), (.27, .22, .185), (.35, .265, .20), (.25, .22, .20), (.31, .27, .23)]; tn = lambda: TN[int(g.integers(5))]
     q.chain([hp, J['spine'], ch, lerp(ch, n, .8)], np.array([.13, .115, .145, .13]) * u, ['hips', 'spine', 'chest'], tint=Dk, d=D); q.cap(n, h + V(0, 0, .05) * u, .055 * u, .055 * u, 'neck', tint=Dk, d=('rib', .02, 7))
     for s, x in (('L', 1), ('R', -1)):
         a, f, w, p = J['arm.' + s], J['fore.' + s], J['hand.' + s], J['palm.' + s]; t, k, an, o = J['thigh.' + s], J['shin.' + s], J['foot.' + s], J['toe.' + s]; q.chain([J['clav.' + s], a, f, w], np.array([.07, .055, .045, .036]) * u, ['clav.' + s, 'arm.' + s, 'fore.' + s], tint=Dk, d=D); q.chain([t, k, an], np.array([.075, .055, .045]) * u, ['thigh.' + s, 'shin.' + s], tint=Dk, d=D)
         out = V(x, -.25, 0)
-        for i in range(4): cc = a + V(x * (.012 + .016 * i), 0, .050 - .052 * i) * u; dr = unit(V(x * .80, 0, -.62 - .1 * i)); plate(R, cc - dr * .05 * u, cc + dr * .055 * u, (.088 - .003 * i) * u, (.098 - .003 * i) * u, -100, 100, 'clav.' + s if i < 2 else 'arm.' + s, tn(), .022, 9, (0, 0, 1) if i < 9 else out, bolts=4)
+        for i in range(4): cc = a + V(x * (.012 + .016 * i), 0, .050 - .052 * i) * u; dr = unit(V(x * .80, 0, -.62 - .1 * i)); plate(R, cc - dr * .05 * u, cc + dr * .055 * u, (.088 - .003 * i) * u, (.098 - .003 * i) * u, -100, 100, 'clav.' + s if i < 2 else 'arm.' + s, tn(), .022, 7, (0, 0, 1), bolts=4)
         for i in range(3): plate(R, lerp(a, f, .40 + .2 * i), lerp(a, f, .64 + .2 * i), .068 * u, .063 * u, -115, 115, 'arm.' + s, tn(), .018, 8, out, bolts=3)
-        R.gear(f + V(x * .062, 0, 0) * u, (x, 0, 0), .066 * u, .020, 'fore.' + s, 12, tint=(.42, .29, .2)); plate(R, lerp(f, w, .10), lerp(f, w, .92), .066 * u, .054 * u, -150, 150, 'fore.' + s, tn(), .022, 11, out, bolts=5); R.lathe([(.058 * u, -.02), (.066 * u, -.02), (.066 * u, .03), (.058 * u, .03)], lerp(f, w, .90), w - f, 'fore.' + s, tint=(.30, .22, .17), n=14)
+        R.gear(f + V(x * .062, 0, 0) * u, (x, 0, 0), .066 * u, .020, 'fore.' + s, 9, tint=(.34, .26, .20)); plate(R, lerp(f, w, .10), lerp(f, w, .92), .066 * u, .054 * u, -150, 150, 'fore.' + s, tn(), .022, 8, out, bolts=5); R.lathe([(.058 * u, -.02), (.066 * u, -.02), (.066 * u, .03), (.058 * u, .03)], lerp(f, w, .90), w - f, 'fore.' + s, tint=(.30, .22, .17), n=14)
         q.cap(w, p, .032 * u, .036 * u, 'hand.' + s, tint=(.27, .21, .17)); q.ell(lerp(w, p, .85), V(.026, .052, .045) * u, 'hand.' + s, tint=(.27, .21, .17)); plate(R, lerp(w, p, .0), lerp(w, p, 1.15), .040 * u, .050 * u, -55, 55, 'hand.' + s, tn(), .014, 5, (x, 0, 0), bolts=2)
         for i in range(5):
             b, e = J[f'f{i}.{s}'], J[f't{i}.{s}']; fb = f'f{i}.{s}'; d = e - b
-            for v0, v1, r in ((-.1, .36, .0165), (.36, .70, .0145), (.70, 1.08, .0125)): R.lathe([(0, 0), (r * u, .0), (r * u * 1.12, .02), (r * u * .82, np.linalg.norm(d) * (v1 - v0)), (0, np.linalg.norm(d) * (v1 - v0))], b + d * v0, d, fb, 'metal', (.36, .27, .21), n=7)
-        for i in range(2): plate(R, lerp(t, k, .10 + .42 * i), lerp(t, k, .56 + .42 * i), .098 * u, .086 * u, -120, 120, 'thigh.' + s, tn(), .024, 9, (x * .3, -1, 0), bolts=4)
-        R.gear(k + V(0, -.085, .005) * u, (0, -1, .12), .060 * u, .022, 'shin.' + s, 11, tint=(.42, .30, .2)); plate(R, lerp(k, an, .10), lerp(k, an, .98), .078 * u, .070 * u, -150, 150, 'shin.' + s, tn(), .024, 11, (x * .15, -1, 0), bolts=5); fd = unit((o - an) * V(1, 1, 0)); y = math.degrees(math.atan2(fd[0], -fd[1])); b0 = V(an[0], an[1], 0)
+            for v0, v1, r in ((-.1, .36, .0165), (.36, .70, .0145), (.70, 1.08, .0125)): R.lathe([(r * u, .0), (r * u * 1.12, .02), (r * u * .82, np.linalg.norm(d) * (v1 - v0)), (0, np.linalg.norm(d) * (v1 - v0))], b + d * v0, d, fb, 'metal', (.28, .235, .20), n=7)
+        for i in range(2): plate(R, lerp(t, k, .10 + .42 * i), lerp(t, k, .56 + .42 * i), .098 * u, .086 * u, -120, 120, 'thigh.' + s, tn(), .024, 7, (x * .3, -1, 0), bolts=4)
+        R.gear(k + V(0, -.085, .005) * u, (0, -1, .12), .060 * u, .022, 'shin.' + s, 9, tint=(.34, .26, .20)); plate(R, lerp(k, an, .10), lerp(k, an, .98), .078 * u, .070 * u, -150, 150, 'shin.' + s, tn(), .024, 8, (x * .15, -1, 0), bolts=5); fd = unit((o - an) * V(1, 1, 0)); y = math.degrees(math.atan2(fd[0], -fd[1])); b0 = V(an[0], an[1], 0)
         R.box(b0 + fd * .055 * u + V(0, 0, .014) * u, V(.060, .135, .014) * u, 'foot.' + s, 'metal', (.26, .2, .16), rot=(0, 0, y)); [R.box(b0 + fd * (.005 + .055 * i) * u + V(0, 0, .062 - .013 * i) * u, V(.058 - .002 * i, .036, .034 - .010 * i * .8) * u, 'foot.' + s, 'metal', tn(), rot=(14, 0, y), b=.03) for i in range(3)]
     # breast: old tank panels, gears behind a gap, gorget, skirt of hanging plates
     axu = unit(n - ch)
-    for t0, t1, z0, z1, r0, r1 in ((-88, -14, -.06, .17, .185, .195), (16, 90, -.06, .17, .185, .195), (-100, 100, -.13, -.04, .172, .182), (-95, 95, -.20, -.115, .160, .170), (100, 180, -.12, .17, .180, .190), (-180, -100, -.12, .17, .180, .190)): plate(R, ch + axu * z0 * u, ch + axu * z1 * u, r0 * u, r1 * u, t0, t1, 'chest' if z0 > -.1 else 'spine', tn(), .030, 9, bolts=5)
-    q.cap(ch + V(0, -.06, .05) * u, ch + V(0, -.12, .06) * u, .085 * u, .07 * u, 'chest', tint=(.08, .07, .06)); R.gear(ch + V(-.02, -.185, .085) * u, (0, -1, -.1), .062 * u, .022, 'chest', 14, tint=(.46, .32, .21)); R.gear(ch + V(.035, -.180, -.002) * u, (0, -1, -.1), .040 * u, .02, 'chest', 10, tint=(.34, .26, .2))
-    for i, (r0, r1, z0) in enumerate(((.150, .118, -.075), (.118, .098, -.02))): plate(R, n + V(0, 0, z0) * u, n + V(0, -.01, z0 + .075) * u, r0 * u, r1 * u, -178, 178, 'chest', tn(), .024, 17, bolts=8)
-    R.lathe([(.145 * u, -.03 * u), (.180 * u, -.03 * u), (.180 * u, .03 * u), (.145 * u, .03 * u)], hp + V(0, 0, .055) * u, bone='hips', tint=(.28, .2, .16), n=22); R.gear(hp + V(0, -.182, .05) * u, (0, -1, 0), .058 * u, .025, 'hips', 12, tint=(.48, .35, .22))
+    for t0, t1, z0, z1, r0, r1 in ((-88, -14, -.06, .17, .185, .195), (16, 90, -.06, .17, .185, .195), (-100, 100, -.13, -.04, .172, .182), (-95, 95, -.20, -.115, .160, .170), (100, 180, -.12, .17, .180, .190), (-180, -100, -.12, .17, .180, .190)): plate(R, ch + axu * z0 * u, ch + axu * z1 * u, r0 * u, r1 * u, t0, t1, 'chest' if z0 > -.1 else 'spine', tn(), .030, 7, bolts=5)
+    q.cap(ch + V(0, -.06, .05) * u, ch + V(0, -.12, .06) * u, .085 * u, .07 * u, 'chest', tint=(.08, .07, .06)); R.gear(ch + V(-.02, -.185, .085) * u, (0, -1, -.1), .062 * u, .022, 'chest', 14, tint=(.36, .28, .21)); R.gear(ch + V(.035, -.180, -.002) * u, (0, -1, -.1), .040 * u, .02, 'chest', 10, tint=(.34, .26, .2))
+    for i, (r0, r1, z0) in enumerate(((.150, .118, -.075), (.118, .098, -.02))): plate(R, n + V(0, 0, z0) * u, n + V(0, -.01, z0 + .075) * u, r0 * u, r1 * u, -178, 178, 'chest', tn(), .024, 13, bolts=8)
+    R.lathe([(.145 * u, -.03 * u), (.180 * u, -.03 * u), (.180 * u, .03 * u), (.145 * u, .03 * u)], hp + V(0, 0, .055) * u, bone='hips', tint=(.28, .2, .16), n=22); R.gear(hp + V(0, -.182, .05) * u, (0, -1, 0), .058 * u, .025, 'hips', 12, tint=(.36, .29, .22))
     for i in range(11):
-        a = math.degrees(6.283 * i / 11); L = g.uniform(.20, .34) if abs(a - 180) > 60 else .40; e = V(math.sin(math.radians(a)), -math.cos(math.radians(a)), 0); s = hp + V(0, 0, .02) * u; side = 'thigh.' + 'RL'[e[0] > 0] if False else 'hips'; plate(R, s + e * .01 * u, s + e * .05 * u + V(0, 0, -L) * u, .172 * u, .200 * u, -17, 17, side, tn(), .022, 5, e, bolts=2); R.tube([s + e * .178 * u + V(0, 0, .03) * u, s + e * .188 * u + V(0, 0, -.03) * u], .014, 'hips', 'metal', IRON, n=5, sub=1)
+        a = math.degrees(6.283 * i / 11); L = g.uniform(.20, .34) if abs(a - 180) > 60 else .40; e = V(math.sin(math.radians(a)), -math.cos(math.radians(a)), 0); s = hp + V(0, 0, .02) * u; side = 'thigh.' + 'RL'[e[0] > 0] if False else 'hips'; plate(R, s + e * .01 * u, s + e * .05 * u + V(0, 0, -L) * u, .172 * u, .200 * u, -17, 17, side, tn(), .022, 4, e, bolts=2); R.tube([s + e * .178 * u + V(0, 0, .03) * u, s + e * .188 * u + V(0, 0, -.03) * u], .014, 'hips', 'metal', IRON, n=5, sub=1)
     # head: plate mask, two dark slots, crown of bent rebar on a flange
-    M = h + V(0, -.015, .075) * u; q2 = c.part('mask', 'metal', .012, .42, k=.012); Mt = (.40, .28, .20); q2.ell(M + V(0, .015, .01) * u, V(.080, .098, .112) * u, 'head', tint=(.20, .16, .14)); q2.ell(M + V(0, -.012, -.004) * u, V(.088, .102, .125) * u, 'head', tint=Mt, d=('lump', .008, 5), k=.004); q2.box(M + V(0, .10, 0) * u, V(.2, .09, .2) * u, .01, 'head', carve=True, tint=Mt, k=.004); q2.box(M + V(0, -.10, .075) * u, V(.075, .016, .012) * u, .01, 'head', (-20, 0, 0), tint=np.array(Mt) * .9, k=.01)
+    M = h + V(0, -.015, .075) * u; q2 = c.part('mask', 'metal', .012, .42, k=.012); Mt = (.31, .25, .205); q2.ell(M + V(0, .015, .01) * u, V(.080, .098, .112) * u, 'head', tint=(.20, .16, .14)); q2.ell(M + V(0, -.012, -.004) * u, V(.088, .102, .125) * u, 'head', tint=Mt, d=('lump', .008, 5), k=.004); q2.box(M + V(0, .10, 0) * u, V(.2, .09, .2) * u, .01, 'head', carve=True, tint=Mt, k=.004); q2.box(M + V(0, -.10, .075) * u, V(.075, .016, .012) * u, .01, 'head', (-20, 0, 0), tint=np.array(Mt) * .9, k=.01)
     q2.box(M + V(0, -.113, .02) * u, V(.010, .018, .055) * u, .008, 'head', (-8, 0, 0), tint=np.array(Mt) * 1.1, k=.02); [q2.box(M + V(x * .038, -.105, .036) * u, V(.026, .05, .0085) * u, .003, 'head', (0, x * 9, 0), carve=True, mat='black', tint=(.02, .02, .02), k=.003) for x in (1, -1)]; [q2.box(M + V(x, -.10, -.070) * u, V(.0036, .05, .026) * u, .002, 'head', carve=True, mat='black', tint=(.02, .02, .02), k=.003) for x in np.linspace(-.036, .036, 6) * 1.]
     q2.ell(M + V(0, .015, .01) * u, V(.077, .083, .108) * u, 'head', mat='black', tint=(.03, .03, .03), k=.003); [c.eye(M + V(x * .036, -.076, .036) * u, .0085 * u, 'head', (.8, .55, .3)) for x in (1, -1)]; R.bolts([M + V(math.sin(a) * .082, -.052 - .012 * abs(math.cos(a)), -.005 + math.cos(a) * .115) * u for a in np.arange(10) * .628 + .3], (0, -1, 0), .013, 'head')
-    cr = M + V(0, .012, .085) * u; R.lathe([(.088 * u, -.012 * u), (.112 * u, -.012 * u), (.112 * u, .014 * u), (.088 * u, .014 * u)], cr, (0, -.1, 1), 'head', tint=(.36, .26, .19), n=20)
+    cr = M + V(0, .012, .085) * u; R.lathe([(.088 * u, -.012 * u), (.112 * u, -.012 * u), (.112 * u, .014 * u), (.088 * u, .014 * u)], cr, (0, -.1, 1), 'head', tint=(.29, .235, .195), n=20)
     for i in range(13):
-        a = 6.283 * i / 13 + g.uniform(-.08, .08); e = V(math.sin(a), -math.cos(a), 0); L = (g.uniform(.15, .27) + (.09 if i % 3 == 0 else 0)) * (1 - .25 * (e[1] < -.6)); be = V(g.uniform(-.06, .06), g.uniform(-.05, .05), 0); P = [cr + (e * .100 + V(0, 0, -.02)) * u, cr + (e * .112 + V(0, 0, L * .4)) * u, cr + (e * .135 + be * .6 + V(0, 0, L * .75)) * u, cr + (e * (.16 if i % 2 else .11) + be * 1.6 + V(0, 0, L)) * u]; R.tube(P, .0095 * u, 'head', 'metal', (.44, .28, .19), n=6, sub=3); [R.lathe([(.0095 * u, 0), (.0118 * u, .003 * u), (.0095 * u, .006 * u)], lerp(P[0], P[1], v), P[1] - P[0], 'head', tint=(.38, .25, .18), n=6) for v in (.4, .65, .9)]
+        a = 6.283 * i / 13 + g.uniform(-.08, .08); e = V(math.sin(a), -math.cos(a), 0); L = (g.uniform(.15, .27) + (.09 if i % 3 == 0 else 0)) * (1 - .25 * (e[1] < -.6)); be = V(g.uniform(-.06, .06), g.uniform(-.05, .05), 0); P = [cr + (e * .100 + V(0, 0, -.02)) * u, cr + (e * .112 + V(0, 0, L * .4)) * u, cr + (e * .135 + be * .6 + V(0, 0, L * .75)) * u, cr + (e * (.16 if i % 2 else .11) + be * 1.6 + V(0, 0, L)) * u]; R.tube(P, .0095 * u, 'head', 'metal', (.34, .26, .205), n=6, sub=2); [R.lathe([(.0095 * u, 0), (.0118 * u, .003 * u), (.0095 * u, .006 * u)], lerp(P[0], P[1], v), P[1] - P[0], 'head', tint=(.32, .24, .19), n=6) for v in (.6,)]
     # chains on the breast, staff made of a pipe with a valve wheel, tarpaulin on the back
-    for z, y, w in ((.02, -.195, .17), (-.05, -.200, .20)):
-        P = [ch + V(x * w, y - .02 * (1 - abs(x)), .09 + z - .14 * (1 - x * x)) * u for x in np.linspace(-1, 1, 15)]; [R.tube([P[i] + unit(P[i + 1] - P[i]) * .0 + (basis(P[i + 1] - P[i])[:, i % 2] * math.cos(t) * .014 * u + unit(P[i + 1] - P[i]) * math.sin(t) * .019 * u) for t in np.linspace(0, 6.283, 7)], .0045 * u, 'chest', 'metal', (.34, .27, .22), n=3, sub=1) for i in range(14)]
-    w = J['palm.R'] + V(-.02, -.10, -.05); sa = unit(V(-.06, -.03, 1)); g0 = w - sa * (w[2] / sa[2]); R.tube([g0, w, g0 + sa * 4.25], .050, 'hand.R', 'metal', (.36, .26, .2), n=9, sub=1); tp = g0 + sa * 4.25; WB = basis((.15, -1, .05)); wr = [tp + (WB[:, 0] * math.cos(a) + WB[:, 1] * math.sin(a)) * .34 for a in np.linspace(0, 6.283, 17)]; R.tube(wr, .040, 'hand.R', 'metal', (.44, .20, .14), n=7, sub=1); [R.beam(tp, wr[i], .028, .018, 'hand.R', tint=(.40, .20, .14), bv=.004) for i in (0, 3, 6, 10, 13)]; R.lathe([(0, -.08), (.075, -.08), (.075, .08), (0, .08)], tp, WB[:, 2], 'hand.R', tint=(.3, .22, .17), n=10); [R.lathe([(.05, -.04), (.075, -.04), (.075, .04), (.05, .04)], g0 + sa * z, sa, 'hand.R', tint=(.31, .22, .17), n=10) for z in (.25, 1.3, 2.9)]
+    for z, y, w in ((-.01, -.200, .19),):
+        P = [ch + V(x * w, y - .02 * (1 - abs(x)), .09 + z - .14 * (1 - x * x)) * u for x in np.linspace(-1, 1, 15)]; [R.tube([P[i] + unit(P[i + 1] - P[i]) * .0 + (basis(P[i + 1] - P[i])[:, i % 2] * math.cos(t) * .014 * u + unit(P[i + 1] - P[i]) * math.sin(t) * .019 * u) for t in np.linspace(0, 6.283, 6)], .0045 * u, 'chest', 'metal', (.34, .27, .22), n=3, sub=1) for i in range(14)]
+    w = J['palm.R'] + V(-.02, -.10, -.05); sa = unit(V(-.06, -.03, 1)); g0 = w - sa * (w[2] / sa[2]); R.tube([g0, w, g0 + sa * 4.25], .050, 'hand.R', 'metal', (.29, .235, .20), n=9, sub=1); tp = g0 + sa * 4.25; WB = basis((.15, -1, .05)); wr = [tp + (WB[:, 0] * math.cos(a) + WB[:, 1] * math.sin(a)) * .34 for a in np.linspace(0, 6.283, 17)]; R.tube(wr, .040, 'hand.R', 'metal', (.31, .20, .16), n=7, sub=1); [R.beam(tp, wr[i], .028, .018, 'hand.R', tint=(.29, .20, .16), bv=.004) for i in (0, 3, 6, 10, 13)]; R.lathe([(0, -.08), (.075, -.08), (.075, .08), (0, .08)], tp, WB[:, 2], 'hand.R', tint=(.3, .22, .17), n=10); [R.lathe([(.05, -.04), (.075, -.04), (.075, .04), (.05, .04)], g0 + sa * z, sa, 'hand.R', tint=(.31, .22, .17), n=10) for z in (.25, 1.3, 2.9)]
     t = c.part('tarp', 'cloth', .026, .55, k=.03); t.robe([(0, n[1] + .06 * u, n[2] + .03 * u, .13 * u, .09 * u), (0, n[1] + .06 * u, n[2] - .06 * u, .25 * u, .155 * u), (0, ch[1] + .05 * u, ch[2], .25 * u, .20 * u), (0, hp[1] + .06 * u, hp[2], .26 * u, .22 * u), (0, .10 * u, .35, .33 * u, .30 * u)], ['chest', 'chest', 'spine', 'hips'], folds=11, depth=.15, ragged=.16, tint=(.20, .19, .17), d=CR(.025, 3)); t.box((0, -.60 * u, 2), (3, .605 * u, 4), .01, carve=True, tint=(.2, .19, .17), k=.02)
     R.done(.42); c.dirt = .4; return c.finish()
 
@@ -579,18 +578,7 @@ def the_last_technician():
     for b in c.order:
         k, _, sd = b.partition('.'); e = ('.' + sd) if sd else ''
         if k in kit.NEXT: c.bones[b]['h'], c.bones[b]['t'] = np.array(J[b], 'f8'), np.array(J[kit.NEXT[k] + e], 'f8')
-    S = (.70, .66, .58); m = human(c, thin=.72, tint=S, tris=5200, keep=('head', 'neck', 'hand'), face='blank', eyes=False); m['own'][:] = .7
-    # faint light under the skin: fine veins laid on the surface
-    v, nn = m['v'], m['n']; kd = KDTree(len(v)); [kd.insert(p, i) for i, p in enumerate(v)]; kd.balance(); W = m['w']; o = c.order
-    def vein(p, d, L, w, dep=0):
-        P = []; Wd = []; p = np.asarray(p, 'f8'); d = unit(d); st = .022
-        for i in range(int(L / st)):
-            hits = kd.find_n(p, 5); ii = [x[1] for x in hits]; q_ = np.mean(v[ii], 0); no = unit(nn[ii].mean(0)); P.append(q_ + no * .0012); Wd.append(o[int(W[ii[0]].argmax())]); d = unit(d - no * (d @ no) + g.normal(0, .28, 3)); p = q_ + d * st
-            if dep < 2 and i > 2 and g.random() < .20: vein(p, d + np.cross(no, d) * g.choice([-1, 1]) * .9, L * .5, w * .7, dep + 1)
-        if len(P) > 3: R.tube(P, np.linspace(w, w * .35, len(P)), Wd, 'glow', np.array((.36, .42, .20)) * g.uniform(.5, .85), n=3, sub=1)
-    HS = J['headsize'] / .17
-    for x in (1, -1): vein(h + V(x * .06, -.05, .02) * HS, (x * .1, .05, 1), .30, .0042); vein(h + V(x * .045, -.03, -.04) * HS, (x * .2, .2, 1), .22, .0036); vein(h + V(x * .03, -.095, .155) * HS, (x * .5, .4, .5), .22, .0032)
-    vein(J['hand.R'], J['palm.R'] - J['hand.R'], .3, .0036); vein(J['hand.L'] + V(0, -.03, .03), p2 - w2, .3, .0036); vein(J['hand.L'] + V(0, -.03, 0), p2 - w2, .25, .003)
+    S = (.70, .66, .58); m = human(c, thin=.72, tint=S, tris=5200, keep=('head', 'neck', 'hand'), face='blank', eyes=False); m['mat'] = 'glow'; nv = m['n'].copy(); hc = h + V(0, 0, .085) * u; eg = (m['v'] - hc) / V(.075, .095, .115) / u; eg /= np.linalg.norm(eg, axis=1)[:, None] + 1e-6; fw = np.clip((h[1] - .012 * u - m['v'][:, 1]) / (.03 * u), 0, 1) * (m['v'][:, 2] > h[2] - .035 * u) * (np.abs(m['v'][:, 0]) < .075 * u); nv = nv * (1 - fw[:, None]) + eg * fw[:, None]; m['n'] = nv / (np.linalg.norm(nv, axis=1)[:, None] + 1e-6); hz = m['v'][:, 2]; sh = np.clip(.50 + .34 * -nv[:, 1] + .26 * nv[:, 2] - .10 * np.abs(nv[:, 0]), .10, 1.); m['col'] = np.array((.235, .222, .162)) * (sh * (.88 + .12 * noise(m['v'], 9, 4)))[:, None]
     # the coat
     C = np.array((.80, .79, .74)); q = c.part('coat', 'cloth', .0125, 1.2, k=.025); pants(c, q, J, (.17, .18, .20), .92, boot=None, high=.2); jacket(c, q, J, .98, C, .96, 1.14, folds=6, depth=.06, ragged=.004, d=CR(.013, 3.6)); sleeves(c, q, J, C, .92, to=.93, d=WR(.022, 5), hole=True); lapels(q, J, C * .96, L=.4)
     q.box(V(.0, n[1] - .175 * u, n[2] - .10 * u), V(.030, .06, .13) * u, .004, 'chest', (-12, 0, 0), carve=True, tint=(.42, .44, .44), k=.01); q.box((0, -.42, 1.35), (.0055, .22, .60), .002, 'hips', carve=True, tint=(.35, .34, .31), k=.003)
@@ -616,36 +604,35 @@ def the_glow():
     sm = lambda P, k=3: P
     # dim bones inside: spine, ribs, collar, long arm bones, fingers
     sl = [hp + V(0, .03, -.10) * u, hp + V(0, .03, 0) * u, sp + V(0, .035, 0) * u, ch + V(0, .045, 0) * u, n + V(0, .02, -.03) * u, lerp(n, h, .6)]; Bn = ['hips', 'hips', 'spine', 'chest', 'neck', 'head']; PG = np.array((.40, .56, .27))
-    for i in range(17): t = i / 16 * 5; k = min(4, int(t)); p = lerp(sl[k], sl[k + 1], t - k); d = unit(sl[k + 1] - sl[k]); R.lathe([(0, -.018 * u), (.019 * u, -.012 * u), (.022 * u, .004 * u), (.013 * u, .014 * u), (0, .016 * u)], p, d, Bn[k], 'glow', PAL * .17, n=7)
+    for i in range(17): t = i / 16 * 5; k = min(4, int(t)); p = lerp(sl[k], sl[k + 1], t - k); d = unit(sl[k + 1] - sl[k]); R.lathe([(0, -.018 * u), (.019 * u, -.012 * u), (.022 * u, .004 * u), (.013 * u, .014 * u), (0, .016 * u)], p, d, Bn[k], 'glow', PAL * .24, n=5)
     for i in range(9):
         z = lerp(n, sp, .08 + .098 * i) if i < 9 else 0; w = (.075, .105, .125, .137, .143, .143, .136, .122, .100)[i]; dp = (.055, .080, .098, .108, .112, .110, .100, .085, .062)[i]; dr = .045 + .006 * i; bb = 'chest' if i < 6 else 'spine'
         for x in (1, -1):
-            e = 1.0 if i < 6 else (.86, .70, .52)[i - 6]; P = [z + V(x * w * math.sin(a), .035 - dp * (1 - math.cos(a)) * .92, -dr * (1 - math.cos(a)) * .75) * u for a in np.linspace(.12, 2.75 * e, 8)]; R.tube(P, [.0075 * u] * 7 + [.004 * u], bb, 'glow', PAL * (.34 - .018 * i) * g.uniform(.8, 1.1), n=5, sub=1)
-    R.tube([n + V(0, -.115, -.07) * u, ch + V(0, -.150, .03) * u, ch + V(0, -.145, -.05) * u], [.013 * u, .015 * u, .006 * u], 'chest', 'glow', PAL * .24, n=5)
+            e = 1.0 if i < 6 else (.86, .70, .52)[i - 6]; P = [z + V(x * w * math.sin(a), .035 - dp * (1 - math.cos(a)) * .92, -dr * (1 - math.cos(a)) * .75) * u for a in np.linspace(.12, 2.75 * e, 8)]; R.tube(P, [.0075 * u] * 7 + [.004 * u], bb, 'glow', PAL * (.46 - .03 * i) * g.uniform(.8, 1.1), n=4, sub=1)
+    R.tube([n + V(0, -.115, -.07) * u, ch + V(0, -.150, .03) * u, ch + V(0, -.145, -.05) * u], [.013 * u, .015 * u, .006 * u], 'chest', 'glow', PAL * .36, n=5)
     for s, x in (('L', 1), ('R', -1)):
         a, f, w, p = J['arm.' + s], J['fore.' + s], J['hand.' + s], J['palm.' + s]; R.tube([n + V(x * .02, -.085, -.05) * u, lerp(n, a, .6) + V(0, -.05, .0) * u, a], .010 * u, ['chest', 'clav.' + s, 'clav.' + s], 'glow', PAL * .22, n=5, sub=2); R.tube([a, lerp(a, f, .1), lerp(a, f, .9), f], np.array([.020, .012, .011, .018]) * u, 'arm.' + s, 'glow', PAL * .22, n=6, sub=2)
-        for o in (-.012, .012): R.tube([f + V(0, o, 0) * u, lerp(f, w, .5) + V(0, o * 1.6, 0) * u, w + V(0, o, 0) * u], .0075 * u, 'fore.' + s, 'glow', PAL * .24, n=5, sub=2)
+        for o in (-.012, .012): R.tube([f + V(0, o, 0) * u, lerp(f, w, .5) + V(0, o * 1.6, 0) * u, w + V(0, o, 0) * u], .0075 * u, 'fore.' + s, 'glow', PAL * .26, n=4, sub=1)
         for i in range(5):
             b, t = J[f'f{i}.{s}'], J[f't{i}.{s}']; fb = f'f{i}.{s}'; R.tube([w, lerp(w, b, .9)], .0055 * u, 'hand.' + s, 'glow', PAL * .28, n=4, sub=1)
-            for v0, v1 in ((0, .42), (.45, .74), (.77, 1.1)): R.tube([lerp(b, t, v0), lerp(b, t, (v0 + v1) / 2), lerp(b, t, v1)], [.0070 * u, .0042 * u, .0060 * u], fb, 'glow', PAL * .34, n=5, sub=1)
+            for v0, v1 in ((0, .42), (.45, .74), (.77, 1.1)): R.tube([lerp(b, t, v0), lerp(b, t, (v0 + v1) / 2), lerp(b, t, v1)], [.0052 * u, .0030 * u, .0044 * u], fb, 'glow', PAL * .30, n=4, sub=1)
         # threads of light along the arm, falling off it
-        for i in range(64):
+        for i in range(30):
             t = g.random() ** .8 * 1.9; k = min(1, int(t)); A = (a, f, w); p0 = lerp(A[k], A[k + 1], t - k); ph = g.random() * 6.283; r = (.035 - .008 * t) * u; e = V(math.cos(ph), math.sin(ph), 0); dn = unit(A[k + 1] - A[k]); L = g.uniform(.25, .75) * u * .28; fall = V(x * .02, .10, -1) * g.uniform(.05, .35); b0 = ('arm.', 'fore.')[k] + s
-            P = [p0 + e * r, p0 + e * r * 1.15 + dn * L * .35, p0 + e * r * 1.1 + dn * L * .7 + fall * L * .5, p0 + e * r * .9 + dn * L + fall * L * 1.5]; strand(R, P, .0021 * u * g.uniform(.6, 1.3), b0, PG * g.uniform(.16, .5), fade=(.3, 1, .7, .15))
+            P = [p0 + e * r, p0 + e * r * 1.15 + dn * L * .35, p0 + e * r * 1.1 + dn * L * .7 + fall * L * .5, p0 + e * r * .9 + dn * L + fall * L * 1.5]; strand(R, P, .0021 * u * g.uniform(.6, 1.3), b0, PG * g.uniform(.2, .62) * (1.25 - .45 * t), fade=(.4, 1, .75, .4))
     # skull shape of light around nothing
-    for i in range(120):
-        a = g.uniform(-3.14, 3.14); front = abs(a) < .75; e = V(math.sin(a), -math.cos(a), 0); r = V(.070, .085, 0); z0 = g.uniform(.03, .115); k0 = math.sqrt(max(0, 1 - (z0 / .118) ** 2)); L = g.uniform(.5, 1.0); P = []
-        for t in np.linspace(0, 1, 5): z = z0 - t * L * .26; k = math.sqrt(max(.10, 1 - (max(z, -.06) / .118) ** 2)) if z > -.06 else .86 * (1 - (-.06 - z) * 2.2); P.append(m + (e * r * k + V(0, .03 * t * t, z)) * u)
-        if front and z0 < .098: continue
-        strand(R, P, .0021 * u * g.uniform(.6, 1.3), 'head' if L < .75 else ['head', 'head', 'head', 'neck', 'neck'], PG * g.uniform(.2, .6), fade=(.3, 1, .7, .15))
-    [strand(R, [m + V(math.sin(a) * .066, -.072 - .010 * math.cos(a), .012 + math.cos(a) * .098) * u for a in np.linspace(a0, a0 + g.uniform(.6, 1.4), 6)], .0019 * u, 'head', PG * g.uniform(.3, .6), fade=(.1, 1, .1)) for a0 in g.uniform(0, 6.28, 22)]
+    for i in range(100):   # a hood of light around a dark face, drawn backwards as if under water
+        a = g.uniform(0, 6.283); k = g.uniform(.80, 1.08); o_ = V(math.sin(a) * .064 * k, -.070 + .022 * abs(math.sin(a)) + .03 * (1 - math.cos(a)) * .3, math.cos(a) * .100 * k + .012); e = V(math.sin(a), 0, math.cos(a)); L = g.uniform(.14, .46) * (1.25 if math.cos(a) < .3 else .8); w1 = g.random() * 6; P = [m + o_ * u]
+        for t in (.25, .5, .75, 1.): P.append(m + (o_ + e * (.030 * math.sin(2.2 * t) - .015 * t) + V(.018 * math.sin(4 * t + w1), L * t * 1.0, -.42 * L * t * t + .02 * math.cos(3 * t + w1))) * u)
+        strand(R, P, .0026 * u * g.uniform(.6, 1.3), 'head', PG * g.uniform(.25, .8), fade=(1, .9, .6, .35, .1))
+    for j in range(2): R.tube([m + V(math.sin(a) * (.062 + .003 * j), -.074 + .024 * abs(math.sin(a)) + .012 * j, .012 + math.cos(a) * (.097 + .003 * j)) * u for a in np.linspace(0, 6.283, 17)], .0016 * u, 'head', 'glow', PG * (.6 - .2 * j), n=3, sub=1)
     # body: curtains of thread from shoulders and ribs, long torn train
-    for v_ in range(20):   # veils: neighbouring threads that move as one sheet
-        kd_ = v_ % 3; a0 = 6.283 * (v_ * .382 % 1); st, w0, d0 = ((n + V(0, 0, -.05) * u, .165, .085), (lerp(ch, sp, .5), .150, .115), (hp + V(0, 0, .02) * u, .115, .10))[kd_]; w1, w2, sw = g.random() * 6, g.random() * 6, g.uniform(.12, .30); arc = g.uniform(.5, 1.1); L0 = g.uniform(.45, .85) * u; br = g.uniform(.5, 1.25); fr_ = math.cos(a0) > .45 and kd_ < 2
-        for j in range(16):
-            s_ = j / 15; a = a0 + arc * (s_ - .5); e = V(math.sin(a), -math.cos(a), 0); L = L0 * (.75 + .25 * math.sin(3 * s_ + w2) + g.uniform(-.08, .08)) * (.40 if fr_ else 1); P = [st + V(e[0] * w0, e[1] * d0, g.uniform(-.02, .02)) * u]
+    for v_ in range(17):   # veils: neighbouring threads that move as one sheet
+        kd_ = v_ % 3; a0 = 6.283 * (v_ * .382 % 1); st, w0, d0 = ((n + V(0, 0, -.05) * u, .165, .085), (lerp(ch, sp, .5), .150, .115), (hp + V(0, 0, .02) * u, .115, .10))[kd_]; w1, w2, sw = g.random() * 6, g.random() * 6, g.uniform(.12, .30); arc = g.uniform(.5, 1.1); L0 = g.uniform(.5, .98) * u; br = g.uniform(.6, 1.7); fr_ = math.cos(a0) > .45 and kd_ < 2
+        for j in range(11):
+            s_ = j / 10; a = a0 + arc * (s_ - .5); e = V(math.sin(a), -math.cos(a), 0); L = L0 * (.75 + .25 * math.sin(3 * s_ + w2) + g.uniform(-.08, .08)) * (.40 if fr_ else 1); P = [st + V(e[0] * w0, e[1] * d0, g.uniform(-.02, .02)) * u]
             for q_ in range(5): t = (q_ + 1) / 5; P.append(P[-1] + V(e[0] * .14 + sw * math.sin(3.4 * t + w1 + 1.6 * s_), e[1] * .08 + .10 + sw * .8 * math.cos(2.8 * t + w2 + 1.3 * s_) + .30 * t * t, -1) * L / 5)
-            zb = [('chest' if y_[2] > sp[2] else 'spine' if y_[2] > hp[2] else 'hips' if y_[2] > hp[2] - .22 * u else ('thigh.' + 'RL'[int(y_[0] > 0)]) if y_[2] > J['shin.L'][2] else ('shin.' + 'RL'[int(y_[0] > 0)])) for y_ in P]; strand(R, P, .0024 * u * g.uniform(.6, 1.3), zb, PG * br * (.12 + .30 * math.sin(math.pi * (.1 + .8 * s_)) ** 2) * g.uniform(.6, 1.3), fade=(.35, 1, .8, .45, .15))
-    for i in range(170): p = V(g.normal(0, .55), g.normal(.1, .45), g.uniform(.3, 5.2)); b = min(('hips', 'chest', 'head', 'shin.L', 'shin.R', 'fore.L', 'fore.R'), key=lambda k: np.linalg.norm(c.bones[k]['h'] - p)); r = g.uniform(.006, .017); R.lathe([(0, -r), (r, 0), (0, r)], p, (0, 0, 1), b, 'glow', PAL * g.uniform(.3, 1.0), n=4)
+            zb = [('chest' if y_[2] > sp[2] else 'spine' if y_[2] > hp[2] else 'hips' if y_[2] > hp[2] - .22 * u else ('thigh.' + 'RL'[int(y_[0] > 0)]) if y_[2] > J['shin.L'][2] else ('shin.' + 'RL'[int(y_[0] > 0)])) for y_ in P]; strand(R, P, .0024 * u * g.uniform(.6, 1.3), zb, PG * br * (.12 + .30 * math.sin(math.pi * (.1 + .8 * s_)) ** 2) * g.uniform(.6, 1.3), fade=(.45, 1, .85, .62, .42, .3))
+    for i in range(75): p = V(g.normal(0, .55), g.normal(.1, .45), g.uniform(.3, 5.2)); b = min(('hips', 'chest', 'head', 'shin.L', 'shin.R', 'fore.L', 'fore.R'), key=lambda k: np.linalg.norm(c.bones[k]['h'] - p)); r = g.uniform(.006, .017); R.lathe([(0, -r), (r, 0), (0, r)], p, (0, 0, 1), b, 'glow', PAL * g.uniform(.3, 1.0), n=4)
     R.done(1.); fl = lambda p: {f'{k}.{s}': (6 * S_(p, 1, .1 * i + (.3 if s == 'L' else 0)), 0, 0) for i, k in enumerate(('thigh', 'shin')) for s in 'LR'}
     c.anim('idle', 6, lambda p: {**kit._bi(c, p), 'root': ((0, 0, 0), (0, 0, .06 * S_(p, 1) + .10)), **fl(p)}, False); c.anim('move', 4, lambda p: {**kit._bi(c, p), 'root': ((6, 0, 0), (0, 0, .07 * S_(p, 1) + .10)), 'arm.L': (14 + 4 * S_(p), 0, 0), 'arm.R': (12 + 4 * S_(p, 1, .4), 0, 0), **fl(p)}, False); c.anim('near', 5, lambda p: {**kit._bn(c, p), 'root': ((0, 0, 0), (0, -.1 * hold(p), .12 + .15 * hold(p))), **fl(p)}, False); return c.finish()
