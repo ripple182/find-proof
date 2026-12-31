@@ -7,7 +7,7 @@
 {"id": "carnival-glove-crawler", "name": "Glove Crawler", "rarity": "common", "kind": "creature", "move": "wander", "speed": 1.8, "height": 1.04, "wide": 1.98, "blurb": "White gloves, still walking, fingers first."},
 {"id": "carnival-laughing-head", "name": "Laughing Head", "rarity": "common", "kind": "thing", "move": "still", "speed": 0, "height": 2.3, "wide": 2.67, "blurb": "You used to throw balls in its mouth. Do not go close."},
 {"id": "carnival-tent-moth", "name": "Tent Moth", "rarity": "common", "kind": "creature", "move": "hover", "speed": 1.4, "height": 2.3, "wide": 2.95, "blurb": "Its wings are striped like the tent it ate."},
-{"id": "carnival-empty-bear-suit", "name": "Empty Bear Suit", "rarity": "common", "kind": "monster", "move": "wander", "speed": 0.7, "height": 3.4, "wide": 1.55, "blurb": "The suit is empty. I looked. It looked back."},
+{"id": "carnival-empty-bear-suit", "name": "Empty Bear Suit", "rarity": "common", "kind": "monster", "move": "wander", "speed": 0.7, "height": 3.4, "wide": 1.57, "blurb": "The suit is empty. I looked. It looked back."},
 {"id": "carnival-jack-in-the-box", "name": "Jack in the Box", "rarity": "common", "kind": "thing", "move": "still", "speed": 0, "height": 2.32, "wide": 1.31, "blurb": "The handle turns by itself, very slowly."},
 {"id": "carnival-ruff-hound", "name": "Ruff Hound", "rarity": "common", "kind": "creature", "move": "shy", "speed": 2.4, "height": 1.71, "wide": 0.79, "blurb": "Still wears its collar from the last show."},
 {"id": "carnival-prize-heap", "name": "Prize Heap", "rarity": "common", "kind": "thing", "move": "still", "speed": 0, "height": 1.58, "wide": 1.99, "blurb": "All the prizes nobody won. They face the same way."},
