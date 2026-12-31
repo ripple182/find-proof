@@ -17,8 +17,8 @@
   "kind": "creature",
   "move": "shy",
   "speed": 1.1,
-  "height": 1.56,
-  "wide": 0.65,
+  "height": 1.53,
+  "wide": 0.57,
   "blurb": "Hares do not have teeth like that. This one shows them."
  },
  {
@@ -61,8 +61,8 @@
   "kind": "creature",
   "move": "shy",
   "speed": 1.0,
-  "height": 1.06,
-  "wide": 0.4,
+  "height": 1.12,
+  "wide": 0.42,
   "blurb": "It has followed my tracks for two days. It is too long."
  },
  {
@@ -105,8 +105,8 @@
   "kind": "monster",
   "move": "still",
   "speed": 0.0,
-  "height": 1.68,
-  "wide": 2.97,
+  "height": 1.66,
+  "wide": 3.18,
   "blurb": "The snow bank was shut when we put up the tent."
  },
  {
@@ -226,8 +226,8 @@
   "kind": "monster",
   "move": "wander",
   "speed": 0.3,
-  "height": 5.39,
-  "wide": 3.69,
+  "height": 5.47,
+  "wide": 2.89,
   "blurb": "The ice cliff was forty steps further away last night."
  },
  {
@@ -248,8 +248,8 @@
   "kind": "creature",
   "move": "wander",
   "speed": 0.5,
-  "height": 2.91,
-  "wide": 3.3,
+  "height": 3.21,
+  "wide": 3.36,
   "blurb": "The lake cracked in one long line, and the line moved."
  },
  {
@@ -281,8 +281,8 @@
   "kind": "monster",
   "move": "still",
   "speed": 0.0,
-  "height": 5.75,
-  "wide": 2.47,
+  "height": 5.79,
+  "wide": 1.86,
   "blurb": "The wind dropped, and every tree leaned toward him."
  },
  {

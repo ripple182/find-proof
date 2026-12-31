@@ -39,8 +39,8 @@
   "kind": "creature",
   "move": "shy",
   "speed": 1.1,
-  "height": 0.88,
-  "wide": 0.52,
+  "height": 0.7,
+  "wide": 0.45,
   "blurb": "Heavy as a dog. It did not run from the light."
  },
  {
@@ -61,8 +61,8 @@
   "kind": "thing",
   "move": "still",
   "speed": 0.0,
-  "height": 0.81,
-  "wide": 2.1,
+  "height": 0.92,
+  "wide": 2.22,
   "blurb": "Carved last autumn. Nobody has lit it since."
  },
  {
@@ -83,8 +83,8 @@
   "kind": "creature",
   "move": "wander",
   "speed": 0.7,
-  "height": 1.19,
-  "wide": 0.75,
+  "height": 1.06,
+  "wide": 0.55,
   "blurb": "The last hen on the farm. It still scratches at the door."
  },
  {
@@ -116,8 +116,8 @@
   "kind": "creature",
   "move": "shy",
   "speed": 1.0,
-  "height": 1.12,
-  "wide": 0.39,
+  "height": 1.03,
+  "wide": 0.36,
   "blurb": "It sits outside the light and never blinks first."
  },
  {
@@ -160,8 +160,8 @@
   "kind": "monster",
   "move": "wander",
   "speed": 0.5,
-  "height": 3.28,
-  "wide": 1.69,
+  "height": 3.16,
+  "wide": 1.43,
   "blurb": "He stood at the gate and tilted his head when I spoke."
  },
  {
@@ -270,8 +270,8 @@
   "kind": "monster",
   "move": "wander",
   "speed": 0.4,
-  "height": 2.83,
-  "wide": 3.19,
+  "height": 2.75,
+  "wide": 3.06,
   "blurb": "The silo was full in spring. Something ate from the inside."
  },
  {
@@ -292,8 +292,8 @@
   "kind": "monster",
   "move": "wander",
   "speed": 0.5,
-  "height": 3.95,
-  "wide": 1.75,
+  "height": 3.58,
+  "wide": 1.61,
   "blurb": "Light comes through the seams. There is nothing inside."
  },
  {

@@ -112,7 +112,7 @@ function tickBeings(dt) {
     }
     const face = go ? b.dir : d < 26 && a.kind !== 'thing' ? Math.atan2(dx, dz) : null; if (face !== null) b.g.rotation.y += wrap(face - b.g.rotation.y) * Math.min(1, dt * (go ? 3 : 1.4));
     b.g.visible = d < 75;
-    if (b.g.visible) { move.moving = go > 0; move.near = clamp(1 - (d - 5) / 10, 0, 1); b.c.update(d > 38 ? dt * (b.skip = !b.skip) * 2 : dt, b.t, move); }
+    if (b.g.visible) { move.moving = go > 0; move.near = clamp(1 - (d - 5) / 10, 0, 1); const behind = d > 9 && dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw) < -2, n = behind ? 8 : d > 40 ? 4 : d > 18 ? 2 : 1; b.late = (b.late || 0) + dt; b.n = (b.n || 0) + 1; if (b.c.rest = b.n % n !== 0) ; else { b.c.update(b.late, b.t, move); b.late = 0; } }
     if (!b.taken) close = Math.min(close, d);
   }
   if (L.length < ALIVE()) { place.spawnT -= dt; if (place.spawnT <= 0) { place.spawnT = 1.5; spawn(false); } }

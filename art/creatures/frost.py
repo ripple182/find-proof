@@ -61,14 +61,19 @@ def frozen_walker():
     m = J['mouth']; icicles(c, ic, [m + V(x * .03 * u, .015 * u, -.03 * u) for x in (-1.3, -.7, 0, .6, 1.2)], .24, 'head', .018); c.fur('card_needle', None, 130, (.05, .09), tint=(.85, .9, .93), lift=.7, seg=1); c.fur('card_hair', ['head'], 40, (.10, .34), where=lambda p: p[:, 1] > J['head'][1] - .02, tint=(.55, .58, .6), droop=1.4); return c.finish()
 
 def snow_hare_beast():
-    c = Creature('frost-snow-hare-beast', 1.5, 7000, seed=8); t = (.88, .87, .84)
-    J = quadruped(c, .86, length=.88, legs=.60, neck=.30, neckup=48, headlen=.40, tail=.12, tailup=20, thin=.72, crouch=.35, ribs=.8, tint=t, paws=1.5); q = c.parts[0]; hp = J['hips']
-    for x in (1, -1): q.ell(hp + V(x * .13, .02, -.10), (.13, .24, .22), 'hleg0.' + ('L' if x > 0 else 'R'), rot=(25, 0, 0), tint=t, k=.08)
-    T = skull_t(J); beasthead(c, 'fox', J['head'], J['nose'] + V(0, .06, -.02), q, tint=(.80, .78, .74), ears=0, eyes=(.8, .55, .45), gape=12)
+    c = Creature('frost-snow-hare-beast', 1.5, 7000, seed=8); t = (.62, .61, .59); W = (.66, .65, .63); B = (.50, .47, .43)
+    J = quadruped(c, .92, length=.74, legs=.46, neck=.30, neckup=58, headlen=.36, tail=.10, tailup=30, thin=.80, crouch=.5, ribs=.5, tint=t, paws=1.35); q = c.parts[0]; hp = J['hips']; sp = J['chest'] if 'chest' in J else hp + V(0, -.45, 0)
+    q.ell(hp + V(0, -.10, .06), (.17, .32, .22), 'hips', tint=t, k=.1)          # arched back, big haunches
+    for x in (1, -1): q.ell(hp + V(x * .15, -.02, -.16), (.11, .25, .25), 'hleg0.' + ('L' if x > 0 else 'R'), rot=(28, 0, 0), tint=t, k=.07)
+    h = J['head']; no = h + (J['nose'] - h) * .86; T = beasthead(c, 'cat', h, no, q, tint=t, ears=0, eyes=(.75, .50, .32), eyesize=1.0); L = J['skL']
+    q.cap(T(0, .55, -.02), T(0, .97, -.07), .20 * L, .13 * L, 'head', tint=t, k=.05 * L)      # long blunt muzzle
     e = c.part('ears', 'fur', .012, .35, k=.02)
-    for x in (1, -1): a = J['head'] + V(x * .055, .02, .07); m = a + V(x * .09, .10, .30); z = m + V(x * (.05 if x > 0 else .17), .10, .30 if x > 0 else .05); e.chain([a, m, z], [.042, .055, .012], 'head', tint=t, flat=.45, d=('wrinkle', .006, 12))
-    fangs(c, T, L=.21, r=.018, x=.055, y=.72, z=-.05, S=.6)
-    c.fur('card_fur', ['neck', 'neck2', 'chest'], 320, (.09, .17), tint=t, flow=(0, .7, -.8), lift=.35); c.fur('card_fur', ['spine', 'hips', 'hleg0.L', 'hleg0.R', 'fleg0.L', 'fleg0.R', 'tail0', 'tail1'], 420, (.09, .14), tint=t, flow=(0, 1, -.6), lift=.25); return c.finish()
+    for x in (1, -1):
+        a = T(x * .13, .06, .18); m = a + V(x * .10, .10, .25); z = m + (V(.05, .10, .26) if x > 0 else V(-.17, .13, .12)); e.chain([a, lerp(a, m, .5), m, lerp(m, z, .7)], [.034, .068, .075, .045], 'head', tint=t, flat=.4, d=('wrinkle', .006, 12)); e.cap(lerp(m, z, .7), z, .032, .008, 'head', tint=(.10, .09, .08), flat=.35, k=.02)
+    f = c.part('fang', 'bone', .008, .08, k=.004)
+    for x in (1, -1): f.chain([T(x * .035, .93, -.14), T(x * .036, .93, -.23), T(x * .03, .90, -.31 - .03 * x)], [.012, .010, .003], 'head', tint=(.62, .58, .50))
+    bd = ['spine', 'hips', 'chest', 'neck', 'neck2', 'hleg0.L', 'hleg0.R', 'fleg0.L', 'fleg0.R']
+    c.fur('card_fur', bd, 540, (.055, .075), tint=W, flow=(0, 1, -.7), lift=.14, droop=.3); c.fur('card_fur', bd, 230, (.05, .07), tint=B, flow=(0, 1, -.7), lift=.16, droop=.3); c.fur('card_fur', ['hleg1.L', 'hleg1.R', 'fleg1.L', 'fleg1.R', 'tail0', 'tail1'], 130, (.05, .07), tint=W, flow=(0, .4, -1), lift=.2); return c.finish()
 def skull_t(J):
     at, L = J['head'], np.linalg.norm(J['nose'] - J['head']); R = frame(J['head'], J['nose']); return lambda x, y, z: at + R @ (V(x, y, z) * L)
 
@@ -99,9 +104,12 @@ def frost_hand():
     icicles(c, q, [(.26 * math.cos(a), .06 + .22 * math.sin(a), .62) for a in np.linspace(0, 6, 11)], .32, 'palm', .030); c.fur('card_needle', t + ['palm'], 260, (.05, .10), tint=(.8, .85, .88), lift=.8, seg=1); return c.finish()
 
 def hungry_fox():
-    c = Creature('frost-hungry-fox', 1.3, 7000, seed=14); t = (.90, .88, .84)
-    J = quadruped(c, .86, length=1.62, legs=.66, neck=.52, neckup=18, headlen=.42, tail=.85, tailup=-52, thin=.50, ribs=1.1, tint=t, step=.9); beasthead(c, 'fox', J['head'], J['nose'], c.parts[0], tint=(.84, .82, .78), ears=1.25, eyes=(.10, .10, .12), gape=7, eyesize=1.2)
-    c.fur('card_fur', ['neck', 'neck2', 'chest'], 300, (.07, .13), tint=t, flow=(0, .8, -.6), lift=.22); c.fur('card_fur', ['spine', 'hips', 'hleg0.L', 'hleg0.R'], 300, (.07, .10), tint=t, flow=(0, 1, -.5), lift=.14); c.fur('card_fur', ['tail0', 'tail1', 'tail2'], 190, (.10, .20), tint=t, flow=(0, 1, -.6), lift=.45); return c.finish()
+    c = Creature('frost-hungry-fox', 1.3, 6600, seed=14); t = (.61, .60, .57); W = (.66, .65, .62); G = (.48, .46, .43)
+    J = quadruped(c, 1.05, length=1.42, legs=.66, neck=.46, neckup=4, headlen=.38, tail=.80, tailup=-58, thin=.60, crouch=.15, ribs=.6, tint=t, step=.9); beasthead(c, 'fox', J['head'], J['nose'], c.parts[0], tint=(.60, .58, .55), ears=1.05, eyes=(.55, .55, .45), eyesize=1.0)
+    N = ['neck', 'neck2', 'chest']; B = ['spine', 'hips', 'hleg0.L', 'hleg0.R', 'fleg0.L', 'fleg0.R']; Tl = ['tail0', 'tail1', 'tail2']
+    for tint, f in ((W, 1.), (G, .5)):
+        c.fur('card_fur', N, int(250 * f), (.05, .085), tint=tint, flow=(0, .9, -.6), lift=.14, droop=.3); c.fur('card_fur', B, int(300 * f), (.048, .065), tint=tint, flow=(0, 1, -.5), lift=.10, droop=.25); c.fur('card_fur', Tl, int(170 * f), (.06, .12), tint=tint, flow=(0, .7, -1), lift=.30)
+    return c.finish()
 
 def snow_crawler():
     c = Creature('frost-snow-crawler', 1.2, 7000, seed=21); t = (.60, .60, .60)
@@ -127,13 +135,19 @@ def buried_coat():
     a = np.linspace(0, 6.283, 44, endpoint=False); c.cards('card_fur', h + np.stack([np.cos(a) * .135, np.full(44, -.15), np.sin(a) * .165 - .02], 1), np.stack([np.cos(a), np.full(44, -.5), np.sin(a)], 1), (.11, .13), 'head', (.52, .47, .40), .3, 1, .4); return c.finish()
 
 def icicle_jaw():
-    c = Creature('frost-icicle-jaw', 1.7, 7000, seed=12); J = thing(c, 1.5); q = c.part('bank', 'snow', .018, k=.12); D = ('lump', .09, 2.6); c.bone('jaw', (0, .5, .75), (0, -.6, 1.1), 'root')
-    q.ell((0, .15, .32), (1.30, .85, .42), 'root', tint=(.62, .64, .66), d=D); q.ell((.08, .22, 1.06), (.98, .74, .50), 'jaw', tint=SNOW, d=D); q.cap((-.75, .45, .4), (-.6, .4, 1.0), .35, .3, 'root', tint=SNOW, d=D); q.cap((.85, .45, .4), (.65, .4, 1.0), .35, .3, 'root', tint=SNOW, d=D); q.ell((.05, -.45, .72), (.80, .78, .235), 'root', carve=True, mat='black', k=.05)
-    for x in (.36, -.28): q.ell((x, -.44, 1.24), (.12, .14, .055), 'jaw', carve=True, mat='black', rot=(0, 18 if x > 0 else -14, 0), k=.05)
-    i = c.part('teeth', 'ice', .016, 1., k=.015); X = np.linspace(-.66, .74, 15)
-    icicles(c, i, [(x, -.42 + .50 * (x - .05) ** 2 + c.rng.uniform(-.04, .04), .97 - .16 * (x - .05) ** 2) for x in X], .40, 'jaw', .042, tint=(.55, .68, .75)); icicles(c, i, [(x + .05, -.48 + .50 * (x - .05) ** 2, .50 + .10 * (x - .05) ** 2) for x in X[1:-1:2]], .24, 'root', .042, tint=(.55, .68, .75), up=-1)
-    snowbase(c, q, 1.4, .16); c.fur('card_twig', None, 22, (.12, .3), tint=(.4, .34, .3), lift=1, seg=1)
-    c.anim('idle', 5, lambda p: {'jaw': (-3 * rise(p), 0, 0)}, False); c.anim('near', 4.5, lambda p: {'jaw': (-17 * hold(p) + 1.5 * S_(p, 7) * hold(p), 0, 0)}, False); return c.finish()
+    c = Creature('frost-icicle-jaw', 1.7, 7000, seed=12); J = thing(c, 1.5); g = c.rng; q = c.part('bank', 'snow', .018, k=.10); D = ('lump', .07, 3.4); R = (.30, .30, .31); c.bone('jaw', (0, .7, .9), (0, -.6, 1.1), 'root')
+    # a rock ledge with old snow on it; under it a low den, and something looks out
+    q.ell((0, .50, .45), (1.45, .75, .66), 'root', mat='stone', tint=R, d=('crack', .06, 3))
+    for x, y, z, a, b, h, r in ((-.55, .02, 1.02, .62, .55, .17, -9), (.35, -.10, 1.12, .72, .58, .19, 6), (.95, .15, .86, .48, .50, .17, 22), (-1.05, .2, .72, .42, .48, .20, -26)): q.box((x, y, z), (a, b, h), .13, 'jaw', rot=(g.uniform(-6, 9), r, g.uniform(-14, 14)), mat='stone', tint=np.array(R) * g.uniform(.8, 1.3), d=('lump', .09, 3.5), k=.11)
+    for x, y, z, a, b, h in ((-.55, .04, 1.24, .64, .56, .15), (.38, .06, 1.36, .66, .56, .17), (1.0, .2, 1.06, .48, .5, .15), (-1.05, .22, .95, .44, .5, .15), (.1, .5, 1.42, .7, .45, .16)): q.ell((x, y, z), (a, b, h), 'jaw', tint=(.66, .68, .70), d=D)
+    q.ell((-.95, -.25, .12), (.55, .5, .26), 'root', tint=(.60, .61, .62), d=D); q.ell((1.05, -.2, .10), (.5, .5, .30), 'root', tint=(.60, .61, .62), d=D)
+    q.ell((.05, -.30, .50), (.82, .85, .36), 'root', carve=True, mat='black', k=.06); q.ell((-.35, -.2, .60), (.50, .7, .30), 'root', carve=True, mat='black', rot=(0, 14, 0), k=.06)
+    [c.eye((x, -.02, z), .034, 'root', (.45, .43, .36)) for x, z in ((.10, .47), (.31, .50))]
+    i = c.part('teeth', 'ice', .014, .9, k=.02)
+    for x in np.sort(g.uniform(-.98, 1.05, 44)):
+        z = 1.0 - .30 * abs(x) ** 2.2; l = g.choice([.10, .16, .24, .40, .58], p=[.3, .28, .22, .13, .07]) * g.uniform(.8, 1.2); p = V(x, -.50 + .28 * x * x + g.uniform(-.06, .10), z); m = p - V(g.normal(0, .012), 0, l * .4); i.chain([p + V(0, 0, .05), m, p - V(g.normal(0, .02), 0, l)], [.034 + l * .05, .018 + l * .03, .003], 'jaw', tint=np.array((.42, .50, .54)) * g.uniform(.8, 1.15), d=('lump', .008, 12))
+    snowbase(c, q, 1.35, .10, tint=(.58, .59, .60)); c.fur('card_grass', ['root'], 60, (.05, .28), where=lambda p: p[:, 2] < .35, tint=(.34, .29, .20), lift=1, seg=1); c.fur('card_twig', ['jaw'], 16, (.08, .3), tint=(.25, .21, .18), lift=1, seg=1)
+    c.anim('idle', 5, lambda p: {'jaw': (-1 * rise(p), 0, 0)}, False); c.anim('near', 4.5, lambda p: {'jaw': (-9 * hold(p) + .6 * S_(p, 7) * hold(p), 0, 0)}, False); return c.finish()
 
 def sled_bones():
     c = Creature('frost-sled-bones', 1.8, 7000, seed=15); c.remap = {'leather': 'cloth'}; c.kind = 'thing'; c.J = {'n': 0}; c.bone('dog', (0, -1.3, 1.0), (0, -.6, 1.0)); c.bone('neck', (0, -1.55, 1.05), (0, -1.8, 1.3), 'dog'); c.bone('head', (0, -1.8, 1.32), (0, -2.2, 1.3), 'neck')
@@ -264,18 +278,26 @@ def snow_owl_witch():
     c.fur('card_feather', ['chest', 'spine', 'hips'], 70, (.13, .36), tint=(.24, .22, .20), droop=.4, lift=.3, flow=(0, .1, -1), seg=1, part='cloak'); return c.finish()
 
 def glacier_man():
-    c = Creature('frost-glacier-man', 5.4, 10000, seed=36, near='lean'); J = biped(c, 5.3, arm=1.28, leg=.84, hunch=30, neck=.6, shoulder=1.35, head=.85, finger=.9, spread=16, elbow=16, knee=12, asym=.10); u = J['u']; g = c.rng; q = c.part('ice', 'ice', c.height / 190, 1.2, k=.05); r = c.part('rock', 'stone', c.height / 170, 1., k=.05); D = ('crack', .06, 2.4); I = (.36, .50, .58); R = (.27, .30, .34)
-    def slab(p, h, b, part=q, tint=I, a=16):
-        h = np.array(h) * u; p = np.asarray(p, 'f8'); part.ell(p, h * 1.12, b, rot=tuple(g.uniform(-a, a, 3)), tint=np.array(tint) * g.uniform(.8, 1.2), d=('lump', .09, 2.6), k=.10)
-        for _ in range(4): v = unit(g.normal(size=3) * V(1, 1, .5) + V(0, -.2, 0)); e = p + v * h * .75; w = unit(v + V(0, 0, g.choice([-1.3, 1.1]))); part.cap(e, e + w * h.max() * g.uniform(.6, 1.15), h.min() * g.uniform(.45, .7), .012, b, tint=np.array(tint) * g.uniform(.75, 1.3), d=D, k=.03)
-    hp, sp, ch, n = J['hips'], J['spine'], J['chest'], J['neck']; slab(hp, (.15, .11, .10), 'hips', r, R); slab(sp, (.12, .10, .09), 'spine'); slab(ch, (.17, .13, .13), 'chest'); slab(lerp(ch, n, .6), (.24, .15, .10), 'chest'); slab(ch + V(.06, -.13, .05) * u, (.09, .05, .12), 'chest', r, R, 25); slab(ch + V(-.10, -.12, .02) * u, (.08, .05, .10), 'chest', q, ICE, 25); slab(ch + V(0, .15, .08) * u, (.18, .08, .16), 'chest', r, R, 20)
+    c = Creature('frost-glacier-man', 5.4, 10000, seed=36, near='lean'); J = biped(c, 5.5, arm=1.30, leg=.92, hunch=34, neck=.8, shoulder=1.22, head=.80, finger=1.25, spread=9, elbow=14, knee=12, asym=.12); u = J['u']; g = c.rng
+    human(c, thin=1.12, mat='stone', tint=(.36, .41, .45), tris=4000, face='gaunt', mouth=.08, eyes=False); n, ch, hp = J['neck'], J['chest'], J['hips']; q = c.part('ice', 'ice', c.height / 210, 1.2, k=.03); I = np.array((.30, .36, .39))
+    rk = c.part('rock', 'stone', c.height / 190, .9, k=.05)
+    def crust(p, v, b, s, w=None): # broken plate of ice or rock frozen to the body
+        p = np.asarray(p, 'f8') - V(*v) * .015 * u; o = g.random() < .4; a = math.degrees(math.atan2(v[0], -v[1])); (rk if o else q).box(p, V(.62 * g.uniform(.7, 1.3), .40, .85 * g.uniform(.7, 1.4)) * s * u, .07, b, rot=(g.uniform(-22, 12), g.uniform(-28, 28), a + g.uniform(-15, 15)), tint=np.array((.30, .33, .35)) * g.uniform(.7, 1.2) if o else I * g.uniform(.7, 1.4), d=('lump', .09, 4), k=.13)
+    for k in range(20): x = g.uniform(-.15, .15); y = g.random(); crust(lerp(hp, n, .1 + .75 * y) + V(x * (.8 + .3 * y), -.095 + 1.2 * x * x, 0) * u, V(x * 3, -1, 0), 'hips' if y < .25 else 'spine' if y < .5 else 'chest', g.uniform(.05, .085))
+    for k in range(13): x = -.13 + .26 * k / 12; q.cap(hp + V(x, -.085 + 1.8 * x * x, .03) * u, hp + V(x * 1.15, -.10 + 1.8 * x * x, -g.uniform(.10, .26)) * u, .034 * u, .006, 'hips', tint=I * g.uniform(.7, 1.3), d=('crack', .04, 4), k=.05)
+    for k in range(26):  # back and shoulders carry the most
+        x = g.uniform(-.20, .20); y = g.uniform(0, 1); z = lerp(ch, n, y); crust(z + V(x, .085 + .03 * g.random() - .3 * x * x, g.uniform(-.06, .06)) * u, V(x * 3, 1, .2), 'chest', g.uniform(.05, .11))
     for s, x in (('L', 1), ('R', -1)):
-        a, f, h, p = J['arm.' + s], J['fore.' + s], J['hand.' + s], J['palm.' + s]; slab(a + V(0, 0, .02), (.11, .11, .09) if x > 0 else (.09, .09, .08), 'clav.' + s, r, R, 25); q.chain([a, f, h], [.07 * u, .055 * u, .05 * u], ['arm.' + s, 'fore.' + s], tint=I, d=D); slab(lerp(a, f, .5), (.07, .07, .12), 'arm.' + s); slab(lerp(f, h, .3), (.07, .075, .10), 'fore.' + s, r, R); slab(lerp(f, h, .8), (.075, .085, .10), 'fore.' + s); slab(p, (.045, .075, .07), 'hand.' + s)
-        for i in range(5): a0, b0 = J[f'f{i}.{s}'], J[f't{i}.{s}']; q.cap(a0, b0 + (b0 - a0) * .3, .026 * u, .014 * u, f'f{i}.{s}', tint=I, d=('crack', .02, 5), k=.02)
-        t, k, ft = J['thigh.' + s], J['shin.' + s], J['foot.' + s]; q.chain([t, k, ft], [.095 * u, .07 * u, .07 * u], ['thigh.' + s, 'shin.' + s], tint=I, d=D); slab(lerp(t, k, .5), (.09, .09, .13), 'thigh.' + s); slab(lerp(k, ft, .4), (.08, .09, .12), 'shin.' + s, r, R); slab(ft + V(0, -.05 * u, -.03 * u), (.09, .15, .055), 'foot.' + s, r, R, 6)
-        icicles(c, q, [lerp(f, h, y) + V(0, .05 * u, -.03 * u) for y in (.1, .3, .5, .7, .9)], .62, 'fore.' + s, .05); icicles(c, q, [a + V(x * .06, y, -.05) * u for y in (-.08, 0, .08)], .55, 'clav.' + s, .05)
-    hd = lerp(J['head'], J['top'], .45) + V(0, -.05, 0) * u; S = .19 * u; face(c, r, hd, S, 'head', R, mouth=.15, tilt=5, eyes=False, mat='stone'); slab(hd + V(0, .03, .075) * u, (.075, .07, .035), 'head', q, ICE); [c.eye(hd + V(x * .165 * S, -.26 * S, .07 * S), .035 * S, tint=(.6, .75, .8)) for x in (1, -1)]; icicles(c, q, [hd + V(x, -.055, -.075) * u for x in (-.05, -.03, -.01, .015, .035, .05)], .42, 'head', .035)
-    s = c.part('snow', 'snow', .05, .5, k=.08); L = ('lump', .06, 4); [s.ell(J['arm.' + x] + V(0, .02, .10) * u, V(.12, .12, .04) * u, 'clav.' + x, tint=SNOW, d=L) for x in 'LR']; s.ell(n + V(0, .10, .03) * u, V(.18, .10, .05) * u, 'chest', tint=SNOW, d=L); s.ell(hd + V(0, .03, .115) * u, V(.07, .07, .02) * u, 'head', tint=SNOW, d=L); return c.finish()
+        a, f, h = J['arm.' + s], J['fore.' + s], J['hand.' + s]; t, k_, ft = J['thigh.' + s], J['shin.' + s], J['foot.' + s]
+        for y in np.linspace(0, .95, 6 if x > 0 else 4): crust(lerp(a, f, y) + V(x * .035, .02, 0) * u, V(x, .2, 0), 'arm.' + s, g.uniform(.05, .10)); crust(lerp(f, h, y) + V(x * .02, .02, 0) * u, V(x, .3, 0), 'fore.' + s, g.uniform(.045, .08))
+        for y in np.linspace(.2, .95, 4): crust(lerp(t, k_, y) + V(x * .05, -.02, 0) * u, V(x, -.2, 0), 'thigh.' + s, g.uniform(.05, .09)); crust(lerp(k_, ft, y) + V(x * .02, -.02, 0) * u, V(x, -.3, 0), 'shin.' + s, g.uniform(.05, .10))
+        icicles(c, q, [lerp(f, h, y) + V(0, .03, -.03) * u for y in np.linspace(.0, .95, 9)], .55, 'fore.' + s, .030, tint=I * 1.4); icicles(c, q, [lerp(a, f, y) + V(0, .03, -.04) * u for y in np.linspace(.2, .9, 5)], .40, 'arm.' + s, .028, tint=I * 1.4)
+    m = np.asarray(J['mouth']); icicles(c, q, [m + V(x * .012, .006 * abs(x) + .006, -.046) * u for x in np.linspace(-4, 4, 11)], .55, 'head', .024, tint=I * 1.4)
+    s = c.part('snow', 'snow', .04, .7, k=.10); L = ('lump', .06, 5); hc = lerp(J['head'], J['top'], .5)
+    for _ in range(9): v = unit(V(g.uniform(-1, 1), g.uniform(-.35, 1), g.uniform(.25, 1))); rk.ell(hc + v * V(.050, .066, .066) * u, V(.030, .030, .034) * u * g.uniform(.7, 1.2), 'head', tint=(.27, .30, .32), d=('lump', .05, 5), k=.06)
+    s.ell(hc + V(.01, .02, .082) * u, V(.045, .05, .018) * u, 'head', tint=(.62, .64, .66), d=L)
+    for _ in range(9): x = g.uniform(-.17, .17); s.ell(n + V(x, .07 - abs(x) * .15, .035 - 1.6 * x * x) * u, V(.06, .06, .025) * u * g.uniform(.7, 1.3), 'chest', tint=(.62, .64, .66), d=L)
+    c.fur('card_needle', ['chest', 'spine', 'hips', 'arm.L', 'arm.R'], 260, (.10, .22), tint=(.52, .56, .58), lift=.6, seg=1); return c.finish()
 
 def pale_mother():
     c = Creature('frost-the-pale-mother', 3.8, 10000, seed=37, near='reach'); J = biped(c, 3.75, arm=1.52, hunch=52, neck=1.5, shoulder=.92, head=.92, finger=1.9, spread=9, elbow=14, knee=10, asym=.06); u = J['u']; t = (.60, .59, .57)
@@ -285,16 +307,20 @@ def pale_mother():
     c.fur('card_hair', ['head'], 230, (.12, 1.25), where=lambda p: (p[:, 1] > hc[1] - .015) & (p[:, 2] > hc[2] - .12), tint=W, droop=1.7, lift=.12, seg=4, flow=(0, .1, -1)); c.fur('card_hair', ['head'], 26, (.09, .95), where=lambda p: (p[:, 1] < hc[1] + .02) & (p[:, 2] > hc[2] + .09), tint=W, droop=1.8, lift=.1, seg=4, flow=(0, -.4, -1)); c.fur('card_hair', ['neck', 'chest'], 90, (.13, .9), where=lambda p: p[:, 1] > n[1] - .05, tint=W, droop=1.4, lift=.12, seg=3, part='gown'); return c.finish()
 
 def ice_serpent():
-    c = Creature('frost-ice-serpent', 3.4, 10000, seed=38); J = serpent(c, 3.1, coils=1.15, r=.085, rise=.72, n=16, mat='ice', tint=(.32, .45, .53), length=3.2, d=('crack', .03, 4)); q = J['body']; P = J['pts']; g = c.rng; n = len(P) - 1; hd, dr = J['head'], unit(J['dir'])
-    for i in range(n):
-        a, b = P[i], P[i + 1]; t = unit(b - a); up = V(0, 0, 1) - t * t[2] if abs(t[2]) < .8 else V(0, 1, 0) - t * t[1]; up = unit(up); sd = np.cross(t, up); w = .24 * min(1, .35 + i / n * 1.3) * (1 if i < n * .75 else 1 - .3 * (i / n - .75) / .25)
-        for k in (0, .5):
+    c = Creature('frost-ice-serpent', 3.4, 10000, seed=38); J = serpent(c, 3.9, coils=1.15, r=.042, rise=.76, n=16, mat='ice', tint=(.16, .20, .23), length=2.7, d=('crack', .03, 4)); q = J['body']; P = J['pts']; g = c.rng; n = len(P) - 1; hd, dr = J['head'], unit(J['dir']); I = np.array((.46, .55, .60))
+    for i in range(n):  # spine of broken lake ice: slabs shoved over each other, dark gaps between them
+        a, b = P[i], P[i + 1]; t = unit(b - a); up = V(0, 0, 1) - t * t[2] if abs(t[2]) < .8 else V(0, 1, 0) - t * t[1]; up = unit(up); sd = np.cross(t, up); f = i / n; w = .30 * min(1, .30 + f * 1.6) * (1 if f < .7 else 1 - 1.3 * (f - .7)); bn = f'b{i}' if f'b{i}' in c.bones else c.order[min(i + 1, len(c.order) - 1)]
+        for k in (0, .33, .67):
             p = lerp(a, b, k)
-            for j in (-1, 0, 1): v = unit(up + sd * j * .95); e = p + v * w * .75; q.cap(e, e + v * w * .62 - t * w * .9, w * .36, .006, f'b{min(i, n - 1)}' if f'b{min(i, n - 1)}' in c.bones else c.order[min(i + 1, len(c.order) - 1)], tint=np.array(ICE) * g.uniform(.8, 1.1), d=('crack', .015, 6), k=.012)
-    no = hd + unit(dr * V(1, 1, 0) + V(0, 0, -.28)) * .82; T = skull(c, 'croc', hd - dr * .05, no, gape=18, tint=(.62, .68, .70), eyes=(.65, .85, .85), tris=.35)
-    for x in (1, -1):
-        for y, l in ((.05, .55), (.16, .38), (.28, .24)): p = T(x * .13, y, .10); q.chain([p, p - dr * l * .5 + V(x * .10, 0, .12), p - dr * l + V(x * .16, .1, .30)], [.055, .035, .006], 'head', tint=ICE, k=.02)
-    q.cap(lerp(P[-2], hd, .5), T(0, .18, .0), .20, .13, 'head', tint=(.40, .52, .58), d=('crack', .02, 5)); icicles(c, q, [T(x, y, -.12) for x, y in ((.06, .25), (-.06, .3), (.05, .45), (-.05, .55), (.03, .7))], .3, 'head', .026); s = c.part('snow', 'snow', .04, .3, k=.08); s.ell((0, 0, -.03), (1.5, 1.4, .13), tint=SNOW, d=('lump', .09, 3)); c.fur('card_needle', None, 260, (.06, .12), tint=(.75, .82, .85), lift=.7, seg=1); return c.finish()
+            for j in (-2, -1, 0, 1, 2):
+                if g.random() < .14: continue
+                v = unit(up * math.cos(j * .95) + sd * math.sin(j * .95) + g.normal(0, .12, 3)); s = w * g.uniform(.65, 1.25); e = p + v * w * .50; q.cap(e, e + v * s * .55 - t * s * g.uniform(.7, 1.3), s * .34, .010, bn, mat='ice', tint=I * g.uniform(.55, 1.3), d=('crack', .03, 6), k=.008)
+        if f > .5: icicles(c, q, [lerp(a, b, k) - up * w * .5 + sd * g.uniform(-.1, .1) for k in (.2, .7)], .30, bn, .022, tint=I * 1.2)
+    no = hd + unit(dr * V(1, 1, 0) + V(0, 0, -.40)) * .95; T = skull(c, 'croc', hd - dr * .05, no, gape=9, tint=(.40, .39, .36), eyes=(.55, .65, .62), tris=.45)
+    q.cap(lerp(P[-2], hd, .4), T(0, .14, .0), .16, .11, 'head', tint=(.18, .21, .23), d=('crack', .03, 5)); icicles(c, q, [T(x, y, -.13) for x, y in ((.07, .15), (-.07, .2), (.06, .32), (-.05, .4), (.04, .55), (-.04, .66), (.03, .8))], .32, 'head', .020, tint=I * 1.2)
+    s = c.part('snow', 'snow', .04, .4, k=.08); s.ell((0, 0, -.04), (1.4, 1.35, .10), tint=(.55, .56, .57), d=('lump', .09, 3))
+    for i in range(0, n - 4): s.ell(P[i] + V(g.normal(0, .06), 0, .13), (.13, .16, .05), c.order[min(i + 1, len(c.order) - 1)], tint=(.60, .62, .63), d=('lump', .03, 7))
+    c.fur('card_needle', None, 260, (.05, .10), tint=(.55, .60, .62), lift=.7, seg=1); return c.finish()
 
 def hoarfrost_elk():
     c = Creature('frost-hoarfrost-elk', 4.4, 8500, seed=39); c.remap = {'wetskin': 'fur'}; t = (.48, .45, .42); H = 2.55
@@ -316,21 +342,23 @@ def man_in_lake():
     snowbase(c, i, .1, .02); return c.finish()
 
 def winter_king():
-    c = Creature('frost-winter-king', 5.8, 11800, seed=41, near='rise'); J = biped(c, 4.75, arm=1.06, hunch=8, neck=.9, shoulder=1.22, finger=1.35, spread=15, elbow=22, asym=.05); u = J['u']; g = c.rng
-    human(c, thin=.8, mat='skin', tint=(.40, .45, .49), tris=3600, keep=('head', 'neck', 'hand'), face='gaunt', eyetint=(.75, .9, 1.)); n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']; b = c.part('robe', 'cloth', c.height / 170, 1., k=.07); b.robe([(0, n[1] + .03, n[2] + .06, .09 * u, .09 * u), (0, n[1] + .03, n[2] - .10 * u, .20 * u, .14 * u), (0, ch[1], ch[2], .20 * u, .15 * u), (0, .0, hp[2], .17 * u, .15 * u), (0, .10, .9, .25 * u, .25 * u), (0, .35, .02, .33 * u, .40 * u)], ['chest', 'chest', 'spine', 'hips', 'hips'], folds=11, depth=.13, ragged=.06, tint=(.20, .23, .27), d=('lump', .02, 5))
-    for s in 'LR': a, f, w = J['arm.' + s], J['fore.' + s], J['hand.' + s]; b.chain([a, f, lerp(f, w, .75)], [.075 * u, .065 * u, .085 * u], ['arm.' + s, 'fore.' + s], tint=(.20, .23, .27), d=('fold', .02, 4))
-    q = c.part('armour', 'ice', c.height / 230, 1.5, k=.02); D = ('crack', .022, 4)
-    for row, (z, rx, ry, m) in enumerate(((n[2] - .10 * u, .20, .145, 9), (ch[2] + .06 * u, .21, .16, 10), (ch[2] - .06 * u, .20, .16, 10), (hp[2] + .10 * u, .19, .16, 10), (hp[2] - .04 * u, .205, .175, 11), (hp[2] - .18 * u, .225, .20, 11))):
-        cy = [n[1], ch[1], ch[1], 0, 0, .03][row]; bn = ['chest', 'chest', 'chest', 'spine', 'hips', 'hips'][row]
-        for k in range(m): a = 6.283 * (k + .5 * (row % 2)) / m + g.uniform(-.06, .06); p = V(math.cos(a) * rx * u, cy + math.sin(a) * ry * u, z); v = V(math.cos(a), math.sin(a), 0); q.cap(p + V(0, 0, .05 * u), p + v * .02 * u + V(0, 0, -.10 * u * g.uniform(.8, 1.4)), .045 * u, .008, bn, tint=np.array((.46, .58, .65)) * g.uniform(.8, 1.2), d=D)
-    for s, x in (('L', 1), ('R', -1)):
-        a, f, w = J['arm.' + s], J['fore.' + s], J['hand.' + s]
-        for i in range(7): v = unit(V(x * (.5 + .1 * i), -.5 + .17 * i, 1.0 - .12 * abs(i - 3))); p = a + v * .05 * u; q.cap(p, p + v * u * g.uniform(.09, .20), .045 * u, .006, 'clav.' + s, tint=ICE, d=D)
-        for y in (.15, .4, .65, .9): p = lerp(a, f, y); q.cap(p + V(x * .06 * u, 0, .04 * u), p + V(x * .08 * u, 0, -.08 * u), .045 * u, .01, 'arm.' + s, tint=ICE, d=D)
-        q.cap(lerp(f, w, .1), lerp(f, w, .7), .07 * u, .06 * u, 'fore.' + s, tint=(.44, .56, .63), d=D); icicles(c, q, [lerp(f, w, y) + V(0, .04, -.05 * u) for y in (.2, .4, .6, .75)], .5, 'fore.' + s, .04)
-    t = J['top']; hc = lerp(h, t, .5); m = np.asarray(J['mouth']); icicles(c, q, [m + V(x * .013 * u, (.010 * abs(x) + .005) * u, -.018 * u - .004 * abs(x) * u) for x in np.linspace(-5, 5, 15)], .95, 'head', .035, tint=(.62, .70, .74)); a_ = c.part('crown', 'ice', c.height / 250, .7, k=.02); antlers(c, a_, (hc + V(.07, .0, .075) * u, hc + V(-.07, .0, .075) * u), 1.35, tines=6, spread=1.0, mat='ice', tint=(.52, .62, .68), r=.034)
-    for k in range(14): a = 6.283 * k / 14; p = hc + V(math.cos(a) * .078, math.sin(a) * .095 + .01, .055) * u; q.cap(p, p + V(math.cos(a) * .02, math.sin(a) * .02, g.uniform(.05, .11)) * u, .015 * u, .004, 'head', tint=ICE, k=.01)
-    c.fur('card_fur', ['clav.L', 'clav.R', 'chest'], 260, (.24, .42), where=lambda p: p[:, 2] > n[2] - .16 * u, tint=(.60, .60, .58), droop=.9, lift=.4, part='robe'); c.fur('card_hair', ['head'], 100, (.14, .95), where=lambda p: (p[:, 1] > hc[1]) & (p[:, 2] > hc[2] - .15) & (p[:, 2] < hc[2] + .085 * u), tint=(.70, .71, .70), droop=1.6, lift=.12, seg=3); return c.finish()
+    c = Creature('frost-winter-king', 5.8, 8900, seed=41, near='rise'); J = biped(c, 4.75, arm=1.16, hunch=16, neck=1.05, shoulder=1.08, finger=1.5, spread=7, elbow=14, asym=.09); u = J['u']; g = c.rng; C = (.27, .30, .34)
+    human(c, thin=.66, mat='skin', tint=(.36, .39, .41), tris=3600, keep=('head', 'neck', 'hand', 'fore', 'arm'), face='gaunt', eyetint=(.30, .35, .38)); n, h, ch, hp = J['neck'], J['head'], J['chest'], J['hips']; b = c.part('robe', 'cloth', c.height / 190, 1.3, k=.06)
+    b.robe([(0, n[1] + .03, n[2] + .05, .08 * u, .08 * u), (0, n[1] + .03, n[2] - .08 * u, .19 * u, .13 * u), (0, ch[1], ch[2], .18 * u, .14 * u), (0, .0, hp[2], .16 * u, .14 * u), (.03, .10, .9, .22 * u, .22 * u), (.06, .32, .02, .29 * u, .36 * u)], ['chest', 'chest', 'spine', 'hips', 'hips'], folds=17, depth=.20, ragged=.10, tint=C, d=('fold', .03, 4))
+    for s in 'LR': a, f, w = J['arm.' + s], J['fore.' + s], J['hand.' + s]; b.chain([a, f, lerp(f, w, .8)], [.060 * u, .054 * u, .070 * u], ['arm.' + s, 'fore.' + s], tint=C, d=('lump', .03, 5))
+    mt = c.part('mantle', 'cloth', c.height / 150, .4, k=.12)
+    for x in (1, -1): a = J['arm.L' if x > 0 else 'arm.R']; mt.chain([n + V(x * .02, .04, .0) * u, lerp(n, a, .6) + V(0, .02, .02) * u, a + V(x * .02, .01, -.05) * u], [.085 * u, .092 * u, .078 * u], 'chest', tint=(.30, .30, .30), d=('lump', .05, 4))
+    mt.ell(ch + V(0, .10, .08) * u, V(.17, .07, .13) * u, 'chest', tint=(.30, .30, .30), d=('lump', .05, 4))
+    q = c.part('armour', 'ice', c.height / 240, 1.0, k=.02); I = np.array((.36, .43, .47))
+    for s, x in (('L', 1), ('R', -1)):   # ice that grew: hangs from sleeves and mantle in uneven rows
+        a, f, w = J['arm.' + s], J['fore.' + s], J['hand.' + s]; icicles(c, q, [lerp(f, w, y) + V(0, .03, -.05 * u) for y in np.linspace(.05, .8, 9)], .62, 'fore.' + s, .032, tint=I); icicles(c, q, [lerp(a, f, y) + V(x * .05 * u, -.03, -.04 * u) for y in np.linspace(.2, .9, 6)], .45, 'arm.' + s, .03, tint=I)
+    for k in range(20): a = g.uniform(-3.0, -.14); z = n[2] - g.uniform(.12, .24) * u; p = V(math.cos(a) * .19 * u, ch[1] + math.sin(a) * .145 * u, z); icicles(c, q, [p], g.uniform(.25, .75), 'chest', .032, tint=I * g.uniform(.8, 1.2))
+    hc = lerp(h, J['top'], .5); m = np.asarray(J['mouth']); icicles(c, q, [m + V(x * .011 * u, (.008 * abs(x) + .002) * u, -.022 * u) for x in np.linspace(-4, 4, 9)], .6, 'head', .02, tint=I * 1.2)
+    a_ = c.part('crown', 'skin', c.height / 250, .8, k=.02); antlers(c, a_, (hc + V(.055, .0, .07) * u, hc + V(-.055, .0, .07) * u), 1.40, tines=6, spread=1.0, mat='skin', tint=(.44, .42, .39), r=.036)
+    M = ['clav.L', 'clav.R', 'chest', 'arm.L', 'arm.R']; w_ = lambda p: p[:, 2] > n[2] - .20 * u
+    c.fur('card_fur', ['chest'], 400, (.13, .27), tint=(.46, .44, .41), droop=1., lift=.35, part='mantle'); c.fur('card_fur', ['chest'], 150, (.12, .22), tint=(.58, .59, .59), droop=1., lift=.45, part='mantle')
+    c.fur('card_hair', ['head'], 100, (.12, 1.05), where=lambda p: (p[:, 1] > hc[1] - .02) & (p[:, 2] > hc[2] - .15), tint=(.46, .46, .45), droop=1.7, lift=.10, seg=3)
+    B = m + np.stack([g.uniform(-.042, .042, 46), g.uniform(.0, .03, 46), g.uniform(-.055, -.022, 46)], 1) * u; c.cards('card_hair', B, np.tile(V(0, -.35, -1), (46, 1)), (.09, .85), 'head', (.50, .50, .49), .6, 2, .25); return c.finish()
 
 def storm():
     c = Creature('frost-the-storm', 5.0, 12000, seed=42); J = floater(c, 5.0, 5); P = J['pts']; q = c.part('snow', 'snow', .035, 1., k=.10); g = c.rng; D = ('lump', .06, 4); B = ['s0', 's1', 's2', 's3', 's4']; rad = lambda z: .22 + .55 * (z / 3.4) ** 1.3 if z < 3.4 else .77

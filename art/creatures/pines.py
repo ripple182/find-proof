@@ -60,12 +60,12 @@ def pine_stalker():
     c.fur('card_needle', ['chest', 'neck', 'clav.L', 'clav.R', 'head'], 90, (.16, .26), tint=(.40, .40, .26), droop=.8, lift=.5, flow=(0, 0, -1), seg=1, where=lambda p: p[:, 1] > -.12); c.fur('card_moss', ['thigh.L', 'shin.L', 'hips', 'fore.R'], 60, (.12, .2), tint=(.45, .5, .32), droop=1, flow=(0, 0, -1), seg=1); return c.finish()
 
 def night_raccoon():
-    c = Creature('pines-night-raccoon', 1.1, seed=5); t = (.66, .61, .55); J = quadruped(c, .98, length=1.1, legs=.44, neck=.26, neckup=38, headlen=.40, tail=.85, tailup=-16, girth=1.22, crouch=.35, foot='hand', paws=1.15, tint=t, ribs=0, step=.8); q = c.parts[0]; T = beasthead(c, 'fox', J['head'], J['nose'], q, tint=(.85, .79, .71), ears=.72, eyesize=1.1, eyes=(1, .85, .5))
-    q.ell(T(0, .15, .03), V(.17, .14, .14) * J['headlen'], 'head', tint=(.5, .46, .42), k=.03)
+    c = Creature('pines-night-raccoon', 1.1, seed=5); t = (.44, .405, .365); J = quadruped(c, .98, length=1.1, legs=.44, neck=.26, neckup=26, headlen=.40, tail=.85, tailup=-16, girth=1.15, crouch=.35, foot='hand', paws=1.15, tint=t, ribs=0, step=.8); q = c.parts[0]; T = beasthead(c, 'fox', J['head'], J['nose'], q, tint=(0.744, 0.69, 0.612), ears=.72, eyesize=1.1, eyes=(1, .85, .5))
+    q.ell(T(0, .15, .03), V(.17, .14, .14) * J['headlen'], 'head', tint=(.32, .29, .26), k=.03)
     for x in (1, -1): q.ell(T(x * .10, .44, .02), V(.07, .10, .055) * J['headlen'], 'head', tint=(.05, .045, .04), k=.006); q.ell(T(x * .125, .43, .055), .032 * J['headlen'], 'head', carve=True, k=.01)
-    c.fur('card_fur', ['spine', 'hips', 'chest', 'neck', 'neck2', 'fleg0.L', 'fleg0.R', 'hleg0.L', 'hleg0.R'], 620, (.075, .125), tint=(.86, .79, .70), flow=(0, 1, -.55), lift=.3); c.fur('card_fur', ['head', 'neck2'], 130, (.04, .06), tint=(.95, .88, .78), flow=(0, 1, -.2), lift=.25, seg=1, where=lambda p: p[:, 1] > T(0, .30, 0)[1])
+    c.fur('card_hair', ['spine', 'hips', 'chest', 'neck', 'neck2', 'fleg0.L', 'fleg0.R', 'hleg0.L', 'hleg0.R'], 1250, (.04, .095), tint=(0.528, 0.48, 0.432), flow=(0, 1, -.55), lift=.13, seg=1); c.fur('card_hair', ['head', 'neck2'], 200, (.025, .05), tint=(0.576, 0.528, 0.468), flow=(0, 1, -.2), lift=.25, seg=1, where=lambda p: p[:, 1] > T(0, .30, 0)[1])
     y0 = J['hips'][1]; ring = lambda p: ((p[:, 1] - y0) * 9 % 1) < .5
-    for k, tt in ((ring, (.95, .88, .76)), (lambda p: ~ring(p), (.10, .09, .08))): c.fur('card_fur', ['tail0', 'tail1', 'tail2'], 110, (.09, .15), where=k, tint=tt, flow=(0, 1, -.2), lift=.5)
+    for k, tt in ((ring, (.52, .47, .40)), (lambda p: ~ring(p), (.10, .09, .08))): c.fur('card_hair', ['tail0', 'tail1', 'tail2'], 170, (.045, .10), where=k, tint=tt, flow=(0, 1, -.2), lift=.25, seg=1)
     return c.finish()
 
 def deadpine(c, q, x=.0, y=.35, H=2.6, r=.13, tint=(.45, .40, .35), bones=('s0', 's1', 's2'), lean=.0):
@@ -190,13 +190,14 @@ def squirrel_swarm():
 
 # ----- rare -----
 def sasquatch():
-    c = Creature('pines-sasquatch', 4.4, seed=21, near='rise'); J = biped(c, 4.3, arm=1.22, leg=.92, hunch=30, shoulder=1.28, neck=.7, head=1.1, finger=1.1, spread=11, elbow=16, knee=10, asym=.06); u = J['u']; t = (.38, .32, .27); human(c, thin=1.25, tint=(.20, .16, .135), tris=1700, keep=('hand', 'foot'), eyes=False); q = c.part('body', 'fur', .028, k=.12); o = dict(tint=t, d=('lump', .045, 2.6)); J_ = J
+    c = Creature('pines-sasquatch', 4.4, seed=21, near='rise'); J = biped(c, 4.3, arm=1.22, leg=.92, hunch=30, shoulder=1.28, neck=.7, head=1.1, finger=1.1, spread=11, elbow=16, knee=10, asym=.06); u = J['u']; t = (.33, .275, .23); human(c, thin=1.25, tint=(.20, .16, .135), tris=1300, keep=('hand', 'foot'), eyes=False); q = c.part('body', 'fur', .028, k=.12); o = dict(tint=t, d=('lump', .045, 2.6)); J_ = J
     q.chain([J['hips'] - V(0, 0, .03), J['spine'], J['chest'], lerp(J['chest'], J['neck'], .7)], [.165 * u, .165 * u, .19 * u, .16 * u], ['hips', 'spine', 'chest'], **o); q.cap(J['neck'] + V(0, .06, -.02), J['head'] + V(0, .03, .05), .12 * u, .085 * u, 'neck', **o)
     for s, x in (('L', 1), ('R', -1)):
         q.ell(J['arm.' + s] + V(-x * .03, 0, -.01), V(.10, .105, .11) * u, 'clav.' + s, **o); q.chain([J['arm.' + s], lerp(J['arm.' + s], J['fore.' + s], .5), J['fore.' + s], lerp(J['fore.' + s], J['hand.' + s], .35), J['hand.' + s]], [.085 * u, .078 * u, .06 * u, .066 * u, .04 * u], ['arm.' + s, 'arm.' + s, 'fore.' + s, 'fore.' + s], **o); q.chain([J['thigh.' + s], lerp(J['thigh.' + s], J['shin.' + s], .4), J['shin.' + s], lerp(J['shin.' + s], J['foot.' + s], .35), J['foot.' + s] + V(0, 0, .02)], [.115 * u, .115 * u, .078 * u, .08 * u, .048 * u], ['thigh.' + s, 'thigh.' + s, 'shin.' + s, 'shin.' + s], **o); q.ell(lerp(J['chest'], J['neck'], .5) + V(x * .08 * u, -.10 * u, .0), V(.09, .06, .08) * u, 'chest', **o)
-    h = J['head']; f = c.part('face', 'skin', .012, .55, k=.05); at = h + V(0, .10, .17); T = beasthead(c, 'ape', at, at + V(0, -.62, -.20), f, tint=(.23, .175, .145), ears=.35, eyes=(.8, .5, .25), eyesize=.62); q.ell(at + V(0, .06, .16), V(.205, .24, .27), 'head', tint=t, k=.08); q.cap(at + V(0, .12, .3), at + V(0, .14, .42), .12, .05, 'head', tint=t)
-    fc = T(0, .55, 0)[1]; body = lambda p: ~((p[:, 1] < at[1] - .10) & (p[:, 2] > at[2] - .30) & (np.abs(p[:, 0]) < .19) & (p[:, 2] < at[2] + .20))
-    c.fur('card_fur', None, 720, (.22, .42), tint=(.52, .44, .37), droop=.8, lift=.22, flow=(0, .15, -1), part='body', where=body); c.fur('card_hair', ['head', 'neck', 'clav.L', 'clav.R', 'fore.L', 'fore.R'], 170, (.18, .42), tint=(.45, .39, .33), droop=1.1, lift=.25, flow=(0, .4, -1), part='body', where=body); return c.finish()
+    h = J['head']; f = c.part('face', 'skin', .012, .55, k=.05); at = h + V(0, -.02, .14); T = beasthead(c, 'ape', at, at + V(0, -.50, -.17), f, tint=(0.432, 0.348, 0.294), ears=.35, eyes=(.8, .5, .25), eyesize=.62); q.ell(at + V(0, .14, .15), V(.205, .24, .25), 'head', tint=t, k=.08); q.ell(at + V(0, .20, .24), (.15, .18, .17), 'head', tint=t, k=.1)
+    for s, x in (('L', 1), ('R', -1)): q.cap(J['neck'] + V(0, .08, .04), J['arm.' + s] + V(0, .04, .03), .115 * u, .085 * u, 'clav.' + s, k=.16, **o)
+    fc = T(0, .55, 0)[1]; body = lambda p: ~((p[:, 1] < at[1] + .06) & (p[:, 2] > at[2] - .30) & (np.abs(p[:, 0]) < .19) & (p[:, 2] < at[2] + .16))
+    c.fur('card_hair', None, 1150, (.11, .30), tint=(0.48, 0.402, 0.336), droop=.5, lift=.08, flow=(0, .15, -1), seg=1, part='body', where=body); c.fur('card_hair', ['head', 'neck', 'clav.L', 'clav.R', 'fore.L', 'fore.R'], 300, (.09, .34), tint=(0.384, 0.324, 0.276), droop=.8, lift=.16, flow=(0, .3, -1), seg=1, part='body', where=body); return c.finish()
 
 def radio_head():
     c = Creature('pines-radio-head', 3.5, seed=22, near='tilt'); J = biped(c, 3.05, arm=1.12, hunch=12, shoulder=.95, neck=1.5, finger=1.35, spread=4, elbow=8); u = J['u']; human(c, thin=.62, tint=(.50, .44, .38), tris=1700, keep=('hand', 'neck'), eyes=False); q = c.part('clothes', 'cloth', .019, 1., k=.04); legs(c, J, q, (.27, .25, .20)); g = (.33, .31, .22); coat(c, J, q, .95, g, 'cloth', .95, 1.2, 8, .11, .04); n = J['neck']
@@ -226,12 +227,12 @@ def repose(c, J, new):
 
 def shift(c, J, d): repose(c, J, {k: v + d for k, v in J.items() if isinstance(v, np.ndarray) and v.shape == (3,)})
 
-def owlface(c, q, at, R, tint, bone='head', eyes=(.95, .7, .3), yaw=0, n=44):
+def owlface(c, q, at, R, tint, bone='head', eyes=(.95, .7, .3), yaw=0, n=44, ring=1.7, card=(.17, .52)):
     """Heart-shaped face of an owl: two rings of small feathers, deep eyes, hooked bill. at = head centre, R = head radius."""
     M = rotm((0, 0, yaw)); T = lambda *a: at + M @ (V(*a) * R); o = dict(bone=bone, tint=tint); q.ell(T(0, .1, .05), V(1.02, .92, 1.05) * R, **o)
     for x in (1, -1):
         q.ell(T(x * .42, -.80, .12), V(.40, .22, .46) * R, bone, tint=np.array(tint) * 1.15, k=.12 * R); q.ell(T(x * .37, -1.02, .16), V(.17, .20, .15) * R, bone, carve=True, mat='black', k=.05 * R); c.eye(T(x * .36, -.88, .16), .10 * R, bone, eyes)
-        a = np.linspace(0, 6.28, n, endpoint=False); ro = np.array([M @ V(x * .0 + math.cos(b), -.18 + .1 * abs(math.cos(b)), math.sin(b)) for b in a]); c.cards('card_feather', np.array([T(x * .39 + .25 * math.cos(b), -.98, .14 + .27 * math.sin(b)) for b in a]), ro, (.17 * R, .52 * R), bone, np.minimum(np.array(tint) * 1.7, 1), .25, 1, .12, M @ V(0, -1, 0))
+        a = np.linspace(0, 6.28, n, endpoint=False); ro = np.array([M @ V(x * .0 + math.cos(b), -.18 + .1 * abs(math.cos(b)), math.sin(b)) for b in a]); c.cards('card_feather', np.array([T(x * .39 + .25 * math.cos(b), -.98, .14 + .27 * math.sin(b)) for b in a]), ro, (card[0] * R, card[1] * R), bone, np.minimum(np.array(tint) * ring, 1), .25, 1, .12, M @ V(0, -1, 0))
         q.cap(T(x * .10, -.98, .34), T(x * .60, -.92, .62), .10 * R, .05 * R, bone, tint=np.array(tint) * .8, k=.06 * R)
     q.chain([T(0, -.98, .12), T(0, -1.20, -.06), T(0, -1.18, -.32)], [.13 * R, .10 * R, .02 * R], bone, mat='scales', tint=(.22, .19, .16), k=.03 * R); return T
 
@@ -242,9 +243,10 @@ def lantern(c, q, at, bone, s=1.):
     for i in range(4): a = .78 + i * 1.571; q.cap(p(math.cos(a) * .088, math.sin(a) * .088, -.17), p(math.cos(a) * .10, math.sin(a) * .10, -.43), .009 * s, **m)
 
 def white_wolf():
-    c = Creature('pines-white-wolf', 2.3, seed=31); t = (.92, .88, .80); J = quadruped(c, 1.86, length=1.10, legs=.66, neck=.42, neckup=20, headlen=.40, tail=.62, tailup=-62, thin=.60, ribs=1.1, tint=t, step=1.05); q = c.parts[0]; T = beasthead(c, 'wolf', J['head'], J['nose'], q, tint=(1, .96, .88), ears=.95, eyes=None); L = J['headlen']
+    c = Creature('pines-white-wolf', 2.3, seed=31); t = (.68, .64, .57); J = quadruped(c, 1.86, length=1.10, legs=.66, neck=.42, neckup=10, headlen=.40, tail=.62, tailup=-62, thin=.66, ribs=1.1, tint=t, step=1.05); q = c.parts[0]; T = beasthead(c, 'wolf', J['head'], J['nose'], q, tint=(0.708, 0.661, 0.578), ears=.95, eyes=None); L = J['headlen']
     for x in (1, -1): p = T(x * .105, .43, .058); q.ell(p, V(.055, .06, .036) * L, 'head', tint=(.25, .2, .18), k=.01); c.eye(p + V(0, -.012, .0), .042 * L, tint=(1, 1, 1)); c.eye(p + V(x * .004, -.030, .001), .020 * L, tint=(.35, .5, .6))
-    c.fur('card_fur', ['neck', 'neck2', 'chest'], 420, (.13, .27), tint=(1, .96, .88), flow=(0, .9, -.6), lift=.32); c.fur('card_fur', ['spine', 'hips', 'fleg0.L', 'fleg0.R', 'hleg0.L', 'hleg0.R'], 420, (.10, .18), tint=(.96, .92, .84), flow=(0, 1, -.55), lift=.2); c.fur('card_fur', ['tail0', 'tail1', 'tail2'], 130, (.13, .26), tint=(.95, .9, .82), flow=(0, .8, -1), lift=.3); c.dirt = .5; return c.finish()
+    q.cap(T(0, .62, .055), T(0, .95, .03), .045 * L, .04 * L, 'head', tint=(.50, .46, .41), k=.05)
+    c.fur('card_hair', ['neck', 'neck2', 'chest'], 620, (.075, .19), tint=(0.779, 0.732, 0.637), flow=(0, 1, -.7), lift=.14, seg=1); c.fur('card_hair', ['spine', 'hips', 'fleg0.L', 'fleg0.R', 'hleg0.L', 'hleg0.R'], 760, (.065, .14), tint=(0.708, 0.661, 0.578), flow=(0, 1, -.5), lift=.09, seg=1); c.fur('card_hair', ['spine', 'chest', 'neck'], 150, (.06, .15), tint=(0.472, 0.437, 0.389), flow=(0, 1, -.3), lift=.14, seg=1, where=lambda p: np.abs(p[:, 0]) < .09); c.fur('card_hair', ['tail0', 'tail1', 'tail2'], 170, (.08, .20), tint=(0.661, 0.614, 0.543), flow=(0, .8, -1), lift=.2, seg=1); c.dirt = .75; return c.finish()
 
 def long_legged_elk():
     c = Creature('pines-long-legged-elk', 4.8, seed=32); t = (.66, .54, .43); J = quadruped(c, 3.35, length=.56, legs=.80, neck=.30, neckup=42, headlen=.205, tail=.08, tailup=-60, girth=.62, thin=.72, foot='hoof', tint=t, ribs=.7, step=.55); q = c.parts[0]; T = beasthead(c, 'deer', J['head'], J['nose'], q, tint=(.62, .5, .4), ears=1.1, eyes=(.9, .8, .6)); a = c.part('antlers', 'bone', .02, .5, k=.02); antlers(c, a, (T(.09, .2, .1), T(-.09, .2, .1)), 1.45, tines=6, spread=1.2, tint=(.55, .46, .36))
@@ -334,12 +336,12 @@ def the_choir():
     c.anim('idle', 6, an(0), False); c.anim('near', 5, an(1), False); return c.finish()
 
 def skin_walker_bear():
-    c = Creature('pines-skin-walker-bear', 3., 9000, seed=45, near='reach'); J = biped(c, 3.0, arm=1.22, leg=.84, hunch=24, shoulder=.95, neck=2.3, finger=.8, spread=6, elbow=34, knee=20, head=1.0, asym=.08); u = J['u']; t = (.44, .37, .31); q = c.part('body', 'fur', .019, k=.08); o = dict(tint=t, d=('lump', .025, 4))
-    q.chain([J['hips'], J['spine'], J['chest'], J['neck'] - V(0, 0, .05)], [.125 * u, .10 * u, .155 * u, .12 * u], ['hips', 'spine', 'chest'], tint=t, d=('rib', .020, 6)); q.cap(J['neck'], J['head'], .095 * u, .07 * u, 'neck', **o); h = J['head']; T = beasthead(c, 'bear', h + V(0, .08, .03), h + V(.03, -.60, -.10), q, tint=(.58, .46, .36), ears=.7, eyes=(.8, .6, .35), eyesize=.62, gape=13)
+    c = Creature('pines-skin-walker-bear', 3., 9000, seed=45, near='reach'); J = biped(c, 3.0, arm=1.22, leg=.84, hunch=32, shoulder=.95, neck=2.3, finger=.8, spread=6, elbow=34, knee=20, head=1.0, asym=.08); u = J['u']; t = (.36, .305, .255); q = c.part('body', 'fur', .019, k=.08); o = dict(tint=t, d=('lump', .025, 4))
+    q.chain([J['hips'], J['spine'], J['chest'], J['neck'] - V(0, 0, .05)], [.125 * u, .10 * u, .155 * u, .12 * u], ['hips', 'spine', 'chest'], tint=t, d=('rib', .020, 6)); q.cap(J['neck'], J['head'], .095 * u, .07 * u, 'neck', **o); h = J['head']; T = beasthead(c, 'bear', h + V(0, .08, .03), h + V(.03, -.64, -.22), q, tint=(0.45, 0.362, 0.294), ears=.7, eyes=(.8, .6, .35), eyesize=.62, gape=13)
     for s, x in (('L', 1), ('R', -1)):
         a, f, w, p = (J[k + s] for k in ('arm.', 'fore.', 'hand.', 'palm.')); q.cap(J['clav.' + s], a, .10 * u, .085 * u, 'clav.' + s, **o); q.chain([a, f, w, p], [.078 * u, .05 * u, .034 * u, .045 * u], ['arm.' + s, 'fore.' + s, 'hand.' + s], **o); th, kn, fo, to = (J[k + s] for k in ('thigh.', 'shin.', 'foot.', 'toe.')); q.chain([th, kn, fo], [.095 * u, .055 * u, .036 * u], ['thigh.' + s, 'shin.' + s], **o); q.chain([fo - V(0, -.05, .06), to + V(0, 0, .03)], [.05 * u, .045 * u], 'foot.' + s, **o)
         for i in range(5): A, B = J[f'f{i}.{s}'], J[f't{i}.{s}']; q.cap(p, B, .020 * u, .016 * u, f'f{i}.{s}', tint=t, k=.02); q.chain([B, B + V(0, -.035, -.05), B + V(0, -.03, -.12)], [.017, .013, .002], f'f{i}.{s}', mat='bone', tint=(.24, .20, .17), k=.004); z = to + V((i - 2) * .036, -.05, .02); q.chain([z, z + V(0, -.07, .0), z + V(0, -.12, -.03)], [.018, .012, .002], 'foot.' + s, mat='bone', tint=(.24, .2, .17), k=.01)
-    c.fur('card_fur', None, 640, (.13, .25), tint=(.58, .49, .41), droop=.9, lift=.2, flow=(0, .25, -1), seg=2, part='body', where=lambda p: p[:, 1] > h[1] - .16); c.fur('card_fur', ['arm.L', 'arm.R', 'chest', 'thigh.L', 'thigh.R'], 110, (.18, .42), tint=(.48, .41, .34), droop=1.3, lift=.15, flow=(0, .1, -1), seg=2, part='body', where=lambda p: p[:, 1] > h[1] + .1); return c.finish()
+    c.fur('card_hair', None, 1750, (.065, .16), tint=(0.5, 0.425, 0.35), droop=.5, lift=.08, flow=(0, .25, -1), seg=1, part='body', where=lambda p: p[:, 1] > h[1] - .16); c.fur('card_hair', ['arm.L', 'arm.R', 'fore.L', 'fore.R', 'chest', 'neck'], 300, (.06, .26), tint=(0.388, 0.325, 0.275), droop=1., lift=.16, flow=(0, .1, -1), seg=2, part='body', where=lambda p: p[:, 1] > h[1] + .1); return c.finish()
 
 # ----- legendary -----
 def the_moon_eater():
@@ -353,22 +355,21 @@ def the_moon_eater():
     c.fur('card_hair', ['chest', 'spine', 'hips', 'neck', 'clav.L', 'clav.R', 'arm.L', 'arm.R'], 400, (.42, .95), tint=(.26, .22, .195), droop=1., lift=.22, flow=(0, .5, -1), seg=2, part='body'); c.fur('card_fur', ['fore.L', 'fore.R', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'arm.L', 'arm.R', 'hips'], 260, (.36, .55), tint=(.44, .36, .31), droop=.9, lift=.25, flow=(0, .3, -1), seg=2, part='body'); return c.finish()
 
 def static():
-    c = Creature('pines-static', 3.6, 12500, seed=52, near='rise'); J = biped(c, 3.5, arm=1.2, hunch=9, leg=1.08, finger=1.5, spread=6, elbow=8, neck=1.2, asym=.08); m = human(c, thin=.62, mat='stone', tint=(.50, .51, .52), tris=6000, face='blank', eyes=False); g = c.rng; v = m['v']; b = np.floor(v[:, 2] * 15).astype(int); off = g.normal(0, 1, 80) * (g.random(80) < .33); v[:, 0] += off[b] * .085; v[:, 1] += off[(b + 9) % 80] * .04; st = g.uniform(.45, 1.25, 400)[np.floor(v[:, 2] * 62).astype(int)]; m['col'] = np.clip(m['col'] * st[:, None], .03, 1)
-    f = m['f']; ce = v[f].mean(1); n = noise(ce, 4.5, 3) + .35 * noise(ce * V(.6, .6, 5), 4, 8); m['f'] = f[n < .42 - .55 * np.clip((1.0 - ce[:, 2]) / 1.0, 0, 1)]
-    for k in range(2):   # torn echoes of the same body beside it
-        ok = (noise(ce * V(.4, .4, 3), 3.2, 20 + k) > .22) & (ce[:, 2] > .5); w = v + V((.13, -.16)[k], (.07, .10)[k], .02); e = c.mesh(w, f[ok], m['w'], 'stone', m['col'] * (.55, .4)[k], n=m['n']); e['part'] = 'echo'; e['own'] = np.full(len(w), .6)
+    c = Creature('pines-static', 3.6, 12500, seed=52, near='rise'); J = biped(c, 3.5, arm=1.2, hunch=9, leg=1.08, finger=1.5, spread=6, elbow=8, neck=1.2, asym=.08); m = human(c, thin=.62, mat='stone', tint=(.46, .47, .48), tris=6000, face='blank', eyes=False); g = c.rng; v = m['v']; b = np.floor(v[:, 2] * 15).astype(int); off = g.normal(0, 1, 80) * (g.random(80) < .33); v[:, 0] += off[b] * .022; v[:, 1] += off[(b + 9) % 80] * .012; st = g.uniform(.40, 1.05, 400)[np.floor(v[:, 2] * 62).astype(int)]; m['col'] = np.clip(m['col'] * st[:, None], .03, 1)
+    f = m['f']; ce = v[f].mean(1); n = noise(ce, 4.5, 3) + .35 * noise(ce * V(.6, .6, 5), 4, 8); m['f'] = f[n < .80 - .55 * np.clip((1.0 - ce[:, 2]) / 1.0, 0, 1)]
     h = J['head']; F = J['fwd']
     for x in (1, -1): c.eye(h + V(x * .058, -.125, .135), .012, tint=(.75, .8, .8))
     al = ['chest', 'spine', 'hips', 'arm.L', 'arm.R', 'fore.L', 'fore.R', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'neck', 'clav.L', 'clav.R']
-    c.fur('card_hair', al + ['hand.L', 'hand.R'], 210, (.045, .40), tint=(.62, .63, .64), droop=-.6, lift=.18, flow=(.5, .5, .8), seg=2, part='human')
+    c.fur('card_hair', al + ['hand.L', 'hand.R', 'head'], 1300, (.03, .17), tint=(.52, .53, .54), droop=-.2, lift=.03, flow=(.25, .5, 1), seg=1, part='human', where=lambda p: ~((p[:, 1] < h[1] - .02) & (p[:, 2] > h[2] - .12)))
+    c.fur('card_hair', al, 420, (.022, .34), tint=(.40, .41, .42), droop=-.5, lift=.10, flow=(.25, .6, 1), seg=2, part='human', where=lambda p: p[:, 1] > h[1] - .05)
     j = lambda p, k: {'hips': ((0, 0, 0), (.05 * k * S_(p, 13) * (twitch(p, .3, .06) + twitch(p, .75, .04)), 0, .02 * S_(p, 2))), 'head': (0, 14 * k * S_(p, 17) * twitch(p, .32, .05), 25 * k * twitch(p, .76, .03)), 'chest': ((0, 0, 0), (.035 * k * S_(p, 19) * twitch(p, .5, .08), 0, 0)), 'fore.L': (0, 0, 9 * k * S_(p, 21) * twitch(p, .3, .05))}
     c.anim('idle', 4, lambda p: j(p, 1)); c.anim('move', 2.4, lambda p: j(p, .8)); c.anim('near', 4, lambda p: j(p, 1.8)); return c.finish()
 
 def queen_of_owls():
-    c = Creature('pines-queen-of-owls', 4.6, 9000, seed=53); t = (.56, .47, .38); J = bird(c, 3.95, lean=14, legs=.17, neck=.07, fat=1.12, wings='folded', tint=t, headr=.15); q = J['body']; feathers(c, J, tint=(.72, .60, .48), size=.15, rows=3, n=12, body=False); h = J['head'] + V(0, -.06, .16); T = owlface(c, q, h, .60, (.44, .36, .29), eyes=(.8, .5, .2), n=60)
-    c.fur('card_feather', ['chest', 'hips', 'neck'], 480, (.31, .50), tint=(.66, .54, .42), droop=.2, lift=.22, flow=(0, .3, -1), seg=1, part='body'); c.fur('card_feather', ['head'], 200, (.15, .28), tint=(.74, .62, .49), droop=.2, lift=.3, flow=(0, 1, -.4), seg=1, part='body', where=lambda p: p[:, 1] > h[1] - .28); g = c.rng
+    c = Creature('pines-queen-of-owls', 4.6, 10500, seed=53); t = (.40, .35, .295); J = bird(c, 3.95, lean=18, legs=.17, neck=.10, fat=.98, wings='folded', tint=t, headr=.15); q = J['body']; feathers(c, J, tint=(.44, .38, .315), size=.10, rows=3, n=12, body=False); h = J['head'] + V(0, -.06, .16); T = owlface(c, q, h, .50, (.36, .31, .265), eyes=(.7, .45, .2), n=90, ring=1.3, card=(.08, .24))
+    c.fur('card_feather', ['chest', 'hips', 'neck'], 1350, (.15, .29), tint=(.54, .465, .38), droop=.2, lift=.10, flow=(0, .3, -1), seg=1, part='body'); c.fur('card_feather', ['head'], 380, (.08, .15), tint=(.50, .435, .36), droop=.2, lift=.12, flow=(0, 1, -.4), seg=1, part='body', where=lambda p: p[:, 1] > h[1] - .28); g = c.rng
     for x in (1, -1):
-        for i in range(7): b = T(x * (.50 + .04 * i), -.30 + .06 * i, .78); c.cards('card_feather', [b], [V(x * (.45 + .05 * i), .10, 1)], (.15, .80 - .05 * i), 'head', (.42, .34, .27), .15, 3, .06, V(0, -1, .2))
+        for i in range(7): b = T(x * (.50 + .04 * i), -.30 + .06 * i, .78); c.cards('card_feather', [b], [V(x * (.45 + .05 * i), .10, 1)], (.10, .62 - .05 * i), 'head', (.27, .235, .20), .15, 3, .06, V(0, -1, .2))
         for a in (-.6, -.1, .4, 3.1): f = c.bones['leg1.' + ('L' if x > 0 else 'R')]['t']; d = V(math.sin(a), -math.cos(a), 0); q.chain([f + V(0, 0, .06), f + d * .24 + V(0, 0, .04), f + d * .42 + V(0, 0, .0), f + d * .52 - V(0, 0, .06)], [.09, .075, .05, .006], 'leg1.' + ('L' if x > 0 else 'R'), mat='scales', tint=(.40, .34, .28), k=.02)
     w = c.part('crown', 'wood', .017, .5, k=.012)
     for i in range(26): a = i * .242 + g.normal(0, .08); b = T(math.cos(a) * .62, .08 + math.sin(a) * .60, .74 + .05 * math.sin(a * 3)); e = T(math.cos(a + .6) * .70, .08 + math.sin(a + .6) * .68, .84 + g.uniform(-.05, .1)); w.cap(b, e, .024, .013, 'head', mat='bark', tint=(.5, .42, .34), d=('bark', .005, 14))
