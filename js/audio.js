@@ -1,8 +1,8 @@
 // All sound is synthesised with WebAudio. Every entry point is a safe no-op without a context.
 let ctx = null, master = null, sfx = null, musicBus = null, noiseBuf = null, plucks = [], muted = false, timer = null, lastError = null;
-let tracks = [], wanted = null, coinRun = 0, coinT = 0;
+let tracks = [], wanted = null;
 const last = {};
-const MASTER = 0.85, MUSIC = 0.36;
+const MASTER = 0.85, MUSIC = 0.5;
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -38,182 +38,150 @@ function pluck(t, { f = 220, dur = 1.4, vol = 0.3, lp = 2600, out = sfx }) {
   s.buffer = p.buf; s.playbackRate.value = f / p.f; b.type = 'lowpass'; b.frequency.value = lp; env(g, t, 0.003, dur, vol);
   s.connect(b); b.connect(g); g.connect(out); s.start(t); s.stop(t + dur + 0.05);
 }
-const arp = (t, notes, gap, o) => notes.forEach((n, i) => tone(t + i * gap, { ...o, f: hz(n) }));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+// Many tiny grains one after the other: leaves, stalks, snow, embers
+const grains = (t, n, len, o, out = sfx) => { for (let i = 0; i < n; i++) noise(t + len * (i + Math.random()) / n, { type: 'bandpass', q: 1.6, ...o, f: o.f * rnd(0.6, 1.5), dur: rnd(0.012, 0.045), vol: o.vol * rnd(0.35, 1), out }); };
+// A slow swell of close, slightly wrong notes that rises out of nothing
+const swell = (t, notes, { dur = 2, vol = 0.1, lp = 500, lp2 = 1400, bend = 0.985, type = 'sawtooth', out = sfx } = {}) => notes.forEach((n, i) => { for (const d of [-9, 11]) tone(t + i * 0.05, { type, f: hz(n), f2: hz(n) * bend, dur, vol: vol * 0.6, a: dur * 0.42, lp, lp2, q: 1.5, det: d + rnd(-5, 5), out }); });
+const boom = (t, vol = 0.5, dur = 1.4) => { tone(t, { f: 78, f2: 34, dur, vol, a: 0.012 }); tone(t, { type: 'triangle', f: 130, f2: 62, dur: dur * 0.5, vol: vol * 0.35, a: 0.01, lp: 300 }); noise(t, { f: 210, f2: 70, dur: dur * 0.6, vol: vol * 0.4, a: 0.01 }); };
+const breath = (t, dur, vol, f = 700, out = sfx) => { noise(t, { type: 'bandpass', f: f * 0.75, f2: f * 1.35, q: 1.8, dur: dur * 0.42, vol: vol * 0.7, a: dur * 0.26, out }); noise(t + dur * 0.46, { type: 'bandpass', f: f * 1.1, f2: f * 0.5, q: 1.5, dur: dur * 0.54, vol, a: dur * 0.12, out }); };
+const bowed = (t, f, dur, vol, out = sfx) => { for (const d of [0, 23]) tone(t, { type: 'sawtooth', f, f2: f * 0.96, dur, vol, a: dur * 0.4, lp: 900, lp2: 1700, q: 4, det: d, vib: f * 0.006, vibF: 5.2, out }); };   // a bow drawn over metal
+const wood = (t, dur, vol, out = sfx) => { const f = rnd(62, 105); tone(t, { type: 'sawtooth', f, f2: f * rnd(1.2, 1.7), dur, vol, a: dur * 0.3, lp: 850, q: 10, vib: f * 0.22, vibF: rnd(9, 17), out }); };
 
-const STEP = { // filter, frequency, length, volume
-  lodge: ['lowpass', 520, 0.05, 0.12], woods: ['bandpass', 1500, 0.1, 0.12], swamp: ['lowpass', 600, 0.13, 0.17], pines: ['bandpass', 1050, 0.1, 0.13], frost: ['bandpass', 2900, 0.12, 0.13], fields: ['bandpass', 2200, 0.08, 0.1] };
+const STEP = {
+  lodge(t, v) { tone(t, { type: 'triangle', f: 105 * v, f2: 58, dur: 0.1, vol: 0.24 }); noise(t, { f: 420 * v, dur: 0.06, vol: 0.16 }); if (Math.random() < 0.16) wood(t + 0.03, 0.4, 0.045); },
+  woods(t, v) { noise(t, { f: 260 * v, dur: 0.09, vol: 0.3 }); grains(t, 8, 0.17, { f: 2700, vol: 0.24 }); if (Math.random() < 0.12) noise(t + 0.06, { type: 'bandpass', f: 1300, q: 3, dur: 0.03, vol: 0.32 }); },   // now and then a twig
+  swamp(t, v) { noise(t, { f: 340 * v, f2: 150, dur: 0.17, vol: 0.32, a: 0.02 }); noise(t + 0.13, { type: 'bandpass', f: 520, f2: 1500 * v, q: 4, dur: 0.12, vol: 0.13, a: 0.05 }); tone(t + 0.17, { f: 130 * v, f2: 290 * v, dur: 0.07, vol: 0.09, a: 0.02 }); },
+  pines(t, v) { noise(t, { f: 210 * v, dur: 0.11, vol: 0.26 }); grains(t, 5, 0.14, { f: 1700, vol: 0.17 }); },
+  frost(t, v) { noise(t, { type: 'bandpass', f: 1500 * v, f2: 800, q: 1.2, dur: 0.19, vol: 0.16, a: 0.035 }); grains(t, 11, 0.2, { f: 3600, vol: 0.15 }); tone(t + 0.03, { type: 'sawtooth', f: 240 * v, f2: 330 * v, dur: 0.13, vol: 0.02, a: 0.05, lp: 1300, q: 6 }); },
+  fields(t, v) { noise(t, { f: 300 * v, dur: 0.07, vol: 0.3 }); grains(t, 10, 0.2, { f: 4300, q: 2.4, vol: 0.34 }); noise(t + 0.05, { type: 'bandpass', f: 3000, f2: 5200, q: 0.8, dur: 0.18, vol: 0.09, a: 0.07 }); },
+};
 const RANK = { common: 0, rare: 1, epic: 2, legendary: 3, secret: 4 };
 
 const SOUNDS = {
-  step(t, o) {
-    const [ty, f, d, vol] = STEP[o.zone] || STEP.woods, v = rnd(0.85, 1.15);
-    noise(t, { type: ty, f: f * v, dur: d, vol, q: 0.7 }); tone(t, { f: 110 * v, f2: 55, dur: 0.06, vol: 0.09 });
-    if (o.zone === 'lodge') tone(t, { type: 'triangle', f: 190 * v, f2: 120, dur: 0.05, vol: 0.1 });
-    if (o.zone === 'woods' || o.zone === 'pines') noise(t + 0.04, { type: 'highpass', f: 4000, dur: 0.04, vol: 0.02 });
-    if (o.zone === 'swamp') tone(t + 0.05, { f: 170 * v, f2: 380 * v, dur: 0.07, vol: 0.06 });
-    if (o.zone === 'frost') noise(t + 0.05, { type: 'highpass', f: 4600, dur: 0.07, vol: 0.05 });
+  step(t, o) { (Object.hasOwn(STEP, o.zone) ? STEP[o.zone] : STEP.woods)(t, rnd(0.85, 1.15)); },
+  shutter(t) { // heavy mechanical shutter and the whine of the flash
+    noise(t, { type: 'bandpass', f: 2600, q: 1.5, dur: 0.03, vol: 0.6 }); tone(t, { type: 'triangle', f: 310, f2: 120, dur: 0.05, vol: 0.3 });
+    noise(t + 0.09, { type: 'bandpass', f: 1600, q: 1.5, dur: 0.05, vol: 0.55 }); tone(t + 0.09, { type: 'triangle', f: 230, f2: 90, dur: 0.06, vol: 0.3 }); tone(t + 0.14, { f: 3100, f2: 6400, dur: 1.1, vol: 0.011, a: 0.2 });
   },
-  shutter(t) {
-    noise(t, { type: 'bandpass', f: 3400, q: 1.5, dur: 0.03, vol: 0.6 }); tone(t, { type: 'square', f: 1500, f2: 500, dur: 0.025, vol: 0.12 });
-    noise(t + 0.085, { type: 'bandpass', f: 2100, q: 1.5, dur: 0.045, vol: 0.55 }); tone(t + 0.085, { type: 'triangle', f: 420, f2: 170, dur: 0.05, vol: 0.28 });
-    tone(t + 0.12, { f: 2600, f2: 5200, dur: 0.35, vol: 0.018, a: 0.05 });
+  print(t) { for (let i = 0; i < 9; i++) { tone(t + i * 0.1, { type: 'sawtooth', f: i % 2 ? 92 : 86, dur: 0.09, vol: 0.13, lp: 700, q: 3, a: 0.012 }); noise(t + i * 0.1, { type: 'bandpass', f: 1900, q: 2, dur: 0.06, vol: 0.05 }); } noise(t + 0.92, { type: 'bandpass', f: 1100, f2: 2800, q: 1, dur: 0.14, vol: 0.13, a: 0.04 }); },
+  new(t) { swell(t, [57, 58, 64], { dur: 1.9, vol: 0.075 }); tone(t + 0.1, { f: 88, f2: 58, dur: 1.7, vol: 0.2, a: 0.5 }); breath(t + 0.5, 1.4, 0.05, 900); duck(t, 0.5, 1.6); },
+  rare(t, o) { // the rarer, the deeper, longer and more crowded
+    const r = RANK[o.rarity] ?? Math.max(0, Math.min(4, +o.rarity || 0)), n = 50 - r * 3, dur = 1.8 + r * 0.7;
+    swell(t, [[n, n + 6], [n, n + 1, n + 7], [n, n + 6, n + 13], [n, n + 1, n + 7, n + 18], [n, n + 1, n + 6, n + 13, n + 19]][r], { dur, vol: 0.085, lp: 320, lp2: 1000 + r * 350, bend: 0.97 });
+    boom(t + dur * 0.42, 0.3 + r * 0.07, 1.2 + r * 0.4); if (r >= 2) bowed(t + dur * 0.4, hz(n + 37), 1.6 + r * 0.3, 0.018); if (r >= 3) { breath(t + dur * 0.6, 2.4, 0.1, 480); wood(t + 0.3, 1.5, 0.06); }
+    if (r === 4) for (let i = 0; i < 4; i++) tone(t + 1 + i * 0.5, { f: hz(n + 25 - i), f2: hz(n + 23.4 - i), dur: 1.4, vol: 0.04, a: 0.4, vib: 6, vibF: 3 + i });
+    duck(t, r >= 3 ? 0.2 : 0.4, dur + 0.6);
   },
-  print(t) { // little motor, then the photo drops out
-    for (let i = 0; i < 9; i++) { tone(t + i * 0.1, { type: 'sawtooth', f: i % 2 ? 172 : 158, dur: 0.085, vol: 0.1, lp: 1100, q: 3, a: 0.012 }); noise(t + i * 0.1, { type: 'bandpass', f: 2500 + i * 90, q: 2, dur: 0.06, vol: 0.055 }); }
-    noise(t + 0.92, { type: 'bandpass', f: 1400, f2: 4200, q: 1, dur: 0.13, vol: 0.16, a: 0.04 }); tone(t + 1.02, { type: 'triangle', f: 880, f2: 700, dur: 0.07, vol: 0.12 });
+  miss(t) { tone(t + 0.04, { type: 'triangle', f: 150, f2: 105, dur: 0.24, vol: 0.24 }); noise(t + 0.04, { f: 500, dur: 0.08, vol: 0.2 }); },
+  near(t, o) { // a heartbeat you feel more than hear, then something breathes. opts.k 0..1: closer = faster and louder
+    const k = Math.max(0, Math.min(1, +(o.k ?? 0.4) || 0)), gap = 0.92 - k * 0.32, v = 0.5 + k * 0.3;
+    for (let i = 0; i < 3; i++) for (const [d, m] of [[0, 1], [0.21, 0.68]]) { const s = t + i * gap + d; tone(s, { f: 68, f2: 38, dur: 0.26, vol: v * m, a: 0.012 }); tone(s, { type: 'triangle', f: 118, f2: 64, dur: 0.13, vol: v * m * 0.4, a: 0.008, lp: 260 }); noise(s, { f: 150, dur: 0.1, vol: v * m * 0.35, a: 0.01 }); }
+    breath(t + rnd(0.5, 1), rnd(1.7, 2.3), 0.05 + k * 0.05, rnd(430, 640)); duck(t, 0.6, 2.4);
   },
-  new(t) {
-    arp(t, [67, 71, 74, 79], 0.085, { type: 'triangle', dur: 0.35, vol: 0.2 }); arp(t, [79, 83, 86, 91], 0.085, { dur: 0.3, vol: 0.05 });
-    for (const n of [67, 74, 83]) tone(t + 0.36, { type: 'triangle', f: hz(n), dur: 0.8, vol: 0.11, a: 0.01 }); arp(t + 0.44, [91, 95, 98], 0.07, { dur: 0.4, vol: 0.045 });
+  coin(t) { const f = rnd(1500, 1900); for (const [m, v] of [[1, 0.05], [2.41, 0.028], [3.9, 0.012]]) tone(t, { f: f * m, dur: 0.16, vol: v }); noise(t, { f: 700, dur: 0.03, vol: 0.18 }); },
+  sell(t, o) { // coins counted out on wood, then the drawer
+    const n = Math.max(3, Math.min(14, Math.round(+o.count || 5))); let e = t;
+    for (let i = 0; i < n; i++) { const f = rnd(1300, 2100); e = t + i * 0.085 + rnd(0, 0.03); tone(e, { f, dur: 0.13, vol: 0.04 }); tone(e, { f: f * 2.41, dur: 0.09, vol: 0.02 }); tone(e, { type: 'triangle', f: 210, f2: 130, dur: 0.05, vol: 0.13 }); }
+    noise(e + 0.2, { f: 300, f2: 700, dur: 0.28, vol: 0.22, a: 0.1 }); tone(e + 0.46, { type: 'triangle', f: 120, f2: 55, dur: 0.22, vol: 0.42 }); noise(e + 0.46, { f: 900, dur: 0.07, vol: 0.32 });
   },
-  rare(t, o) { // longer, fuller and higher for each rarity
-    const r = RANK[o.rarity] ?? Math.max(0, Math.min(4, +o.rarity || 0));
-    const notes = [[72, 76, 79], [69, 72, 76, 81], [69, 72, 76, 79, 84, 88], [60, 67, 72, 76, 79, 84, 88, 91], [57, 64, 69, 73, 76, 81, 85, 88, 93, 97]][r], gap = 0.08;
-    arp(t, notes, gap, { type: 'triangle', dur: 0.3 + r * 0.12, vol: 0.18 }); if (r) arp(t + 0.02, notes.map(n => n + 12), gap, { dur: 0.35, vol: 0.05 });
-    const e = t + notes.length * gap, L = 0.6 + r * 0.4;
-    if (r >= 2) for (const n of [notes[0], notes[1], notes[2], notes[3]]) tone(e, { type: 'sawtooth', f: hz(n), dur: L, vol: 0.075, lp: 600, lp2: 2800, a: 0.06 });
-    if (r >= 3) { tone(e, { f: 105, f2: 48, dur: 0.6, vol: 0.4 }); noise(e, { type: 'highpass', f: 5200, dur: 1.4, vol: 0.07, a: 0.02 }); for (let i = 0; i < 8 + (r - 3) * 8; i++) tone(e + 0.1 + i * 0.07, { f: hz(notes[2] + 12 + [0, 4, 7, 12][i % 4] + (i > 7 ? 5 : 0)), dur: 0.3, vol: 0.05 }); }
-    if (r === 4) { tone(e, { f: 400, f2: 1600, dur: 1.6, vol: 0.05, a: 0.4, vib: 25, vibF: 7 }); for (const n of [69, 76, 81, 85]) tone(e + 0.9, { type: 'triangle', f: hz(n), dur: 1.6, vol: 0.09, a: 0.02 }); }
-    duck(t, r >= 3 ? 0.35 : 0.6, 0.8 + r * 0.5);
-  },
-  miss(t) { noise(t, { type: 'bandpass', f: 2600, q: 1.5, dur: 0.03, vol: 0.35 }); tone(t + 0.05, { type: 'triangle', f: 330, f2: 230, dur: 0.16, vol: 0.16 }); tone(t + 0.2, { type: 'triangle', f: 250, f2: 160, dur: 0.22, vol: 0.14 }); },
-  near(t) { // soft strange shimmer
-    const b = 74 + [0, 2, 5][Math.floor(Math.random() * 3)];
-    [0, 6, 11, 18].forEach((n, i) => tone(t + i * 0.13, { f: hz(b + n), f2: hz(b + n + 0.5), dur: 0.9, vol: 0.045, a: 0.12, vib: 9, vibF: 5 + i })); tone(t, { f: hz(b - 24), dur: 1.2, vol: 0.09, a: 0.3, vib: 3, vibF: 4 });
-  },
-  coin(t) {
-    coinRun = t - coinT < 0.5 ? Math.min(coinRun + 1, 8) : 0; coinT = t; const f = hz(83 + coinRun);
-    tone(t, { type: 'square', f, dur: 0.06, vol: 0.06, lp: 6000 }); tone(t + 0.055, { type: 'square', f: f * 1.335, dur: 0.22, vol: 0.06, lp: 6000 });
-  },
-  sell(t, o) { // one coin per photo, then the cash register
-    const n = Math.max(3, Math.min(14, Math.round(+o.count || 5)));
-    for (let i = 0; i < n; i++) { const f = hz(76 + [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5)); tone(t + i * 0.07, { type: 'square', f, dur: 0.05, vol: 0.045, lp: 6000 }); tone(t + i * 0.07 + 0.03, { f: f * 1.5, dur: 0.15, vol: 0.05 }); }
-    const e = t + n * 0.07 + 0.05; noise(e, { type: 'bandpass', f: 3000, q: 2, dur: 0.06, vol: 0.35 }); tone(e, { type: 'triangle', f: 240, f2: 150, dur: 0.08, vol: 0.25 });
-    for (const m of [84, 91, 96]) tone(e + 0.09, { f: hz(m), dur: 1, vol: 0.09, a: 0.002 }); for (const m of [60, 64, 67, 72]) tone(e + 0.09, { type: 'triangle', f: hz(m), dur: 0.7, vol: 0.09 });
-  },
-  buy(t) {
-    for (let i = 0; i < 2; i++) { noise(t + i * 0.1, { type: 'bandpass', f: 1900, q: 3, dur: 0.05, vol: 0.3 }); tone(t + i * 0.1, { type: 'triangle', f: 420 + i * 120, f2: 300, dur: 0.07, vol: 0.2 }); }
-    arp(t + 0.2, [67, 72, 76, 79, 84], 0.06, { type: 'triangle', dur: 0.4, vol: 0.17 }); for (const n of [60, 64, 67]) tone(t + 0.46, { type: 'sawtooth', f: hz(n), dur: 0.6, vol: 0.06, lp: 1600 });
-  },
-  deny(t) { tone(t, { type: 'triangle', f: 220, f2: 200, dur: 0.12, vol: 0.28 }); tone(t + 0.14, { type: 'triangle', f: 175, f2: 150, dur: 0.2, vol: 0.28 }); },
+  buy(t) { noise(t, { type: 'bandpass', f: 700, f2: 1500, q: 0.9, dur: 0.26, vol: 0.2, a: 0.09 }); for (const d of [0.24, 0.35]) { noise(t + d, { type: 'bandpass', f: 1500, q: 3, dur: 0.04, vol: 0.35 }); tone(t + d, { type: 'triangle', f: 260, f2: 130, dur: 0.07, vol: 0.24 }); } for (const n of [45, 52]) pluck(t + 0.42, { f: hz(n), dur: 1.5, vol: 0.2, lp: 900 }); },
+  deny(t) { for (const d of [0, 0.17]) { tone(t + d, { type: 'triangle', f: 130, f2: 82, dur: 0.12, vol: 0.38 }); noise(t + d, { f: 380, dur: 0.05, vol: 0.2 }); } },
   drink(t) {
-    noise(t, { type: 'bandpass', f: 1300, q: 3, dur: 0.04, vol: 0.4 }); tone(t, { f: 500, f2: 1100, dur: 0.06, vol: 0.2 });
-    for (let i = 0; i < 4; i++) tone(t + 0.16 + i * 0.15, { f: 210 + i * 25, f2: 430 + i * 45, dur: 0.1, vol: 0.32, a: 0.02 });
-    noise(t + 0.82, { type: 'bandpass', f: 1300, f2: 700, q: 1.2, dur: 0.4, vol: 0.12, a: 0.08 }); arp(t + 0.85, [72, 76, 79, 84], 0.06, { dur: 0.4, vol: 0.09 });
+    noise(t, { type: 'bandpass', f: 900, q: 3, dur: 0.05, vol: 0.4 }); tone(t, { f: 320, f2: 700, dur: 0.06, vol: 0.14 }); for (let i = 0; i < 4; i++) tone(t + 0.18 + i * 0.2, { f: 150 + i * 12, f2: 290 + i * 20, dur: 0.11, vol: 0.3, a: 0.025 });
+    breath(t + 0.9, 1.3, 0.13, 760); tone(t + 1, { f: 98, f2: 110, dur: 1.4, vol: 0.12, a: 0.5 });
   },
-  open(t) { noise(t, { type: 'bandpass', f: 900, f2: 3400, q: 0.9, dur: 0.2, vol: 0.26, a: 0.07 }); tone(t + 0.12, { type: 'triangle', f: 520, f2: 700, dur: 0.08, vol: 0.1 }); },
-  close(t) { noise(t, { type: 'bandpass', f: 3000, f2: 800, q: 0.9, dur: 0.16, vol: 0.24, a: 0.03 }); tone(t + 0.12, { f: 170, f2: 90, dur: 0.1, vol: 0.28 }); },
-  enter(t) { // through an arch
-    noise(t, { type: 'bandpass', f: 260, f2: 2600, q: 1.2, dur: 1, vol: 0.3, a: 0.45 }); tone(t, { f: 90, f2: 180, dur: 1.1, vol: 0.2, a: 0.4 });
-    [57, 64, 69, 71, 76].forEach((n, i) => tone(t + 0.35 + i * 0.09, { type: 'triangle', f: hz(n), dur: 1.5, vol: 0.09, a: 0.05, vib: 2, vibF: 5 })); arp(t + 0.6, [88, 83, 93, 95], 0.12, { dur: 0.7, vol: 0.035 }); duck(t, 0.4, 1.4);
+  open(t) { noise(t, { type: 'bandpass', f: 700, f2: 2300, q: 0.8, dur: 0.24, vol: 0.24, a: 0.09 }); grains(t + 0.1, 4, 0.16, { f: 2600, vol: 0.09 }); },
+  close(t) { noise(t, { type: 'bandpass', f: 2000, f2: 600, q: 0.8, dur: 0.17, vol: 0.2, a: 0.04 }); tone(t + 0.13, { type: 'triangle', f: 115, f2: 60, dur: 0.13, vol: 0.36 }); },
+  enter(t) { // through an arch: the air changes
+    noise(t, { type: 'bandpass', f: 160, f2: 900, q: 1.3, dur: 1.7, vol: 0.42, a: 0.8 }); swell(t, [38, 44, 45], { dur: 3, vol: 0.09, lp: 260, lp2: 700, bend: 0.94 }); boom(t + 0.95, 0.5, 2); wood(t + 0.25, 0.9, 0.06); duck(t, 0.2, 2.4);
   },
-  full(t) { noise(t, { type: 'bandpass', f: 1200, f2: 4200, q: 3, dur: 0.22, vol: 0.25, a: 0.05 }); tone(t + 0.24, { f: 200, f2: 110, dur: 0.12, vol: 0.35 }); arp(t + 0.34, [76, 72, 76], 0.12, { type: 'triangle', dur: 0.2, vol: 0.2 }); },
-  bob(t) { // hm-hm! through three vowel filters
+  full(t) { noise(t, { type: 'bandpass', f: 900, f2: 2600, q: 3, dur: 0.24, vol: 0.2, a: 0.05 }); tone(t + 0.26, { type: 'triangle', f: 110, f2: 58, dur: 0.18, vol: 0.45 }); pluck(t + 0.36, { f: hz(45), dur: 1.2, vol: 0.2, lp: 700 }); },
+  bob(t) { // a low, tired hum
     const p = rnd(0.94, 1.06), hum = (s, f1, f2, dur) => {
-      const g = ctx.createGain(); env(g, s, 0.03, dur, 0.9); g.connect(sfx);
-      for (const [bf, q, v] of [[290, 4, 0.7], [950, 6, 0.22], [2200, 7, 0.07]]) {
+      const g = ctx.createGain(); env(g, s, 0.05, dur, 0.9); g.connect(sfx);
+      for (const [bf, q, v] of [[260, 4, 0.75], [780, 6, 0.18], [2100, 7, 0.05]]) {
         const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), bg = ctx.createGain(); o.type = 'sawtooth'; b.type = 'bandpass'; b.frequency.value = bf; b.Q.value = q; bg.gain.value = v;
-        o.frequency.setValueAtTime(f1 * p, s); o.frequency.linearRampToValueAtTime(f2 * p, s + dur * 0.7); o.connect(b); b.connect(bg); bg.connect(g); o.start(s); o.stop(s + dur + 0.05);
+        o.frequency.setValueAtTime(f1 * p, s); o.frequency.linearRampToValueAtTime(f2 * p, s + dur * 0.8); o.connect(b); b.connect(bg); bg.connect(g); o.start(s); o.stop(s + dur + 0.05);
       }
     };
-    hum(t, 118, 108, 0.17); hum(t + 0.21, 142, 172, 0.32);
+    hum(t, 92, 78, 0.5); breath(t + 0.5, 0.9, 0.04, 800);
   },
-  click(t) { tone(t, { type: 'triangle', f: 700, f2: 430, dur: 0.05, vol: 0.2 }); noise(t, { type: 'highpass', f: 3000, dur: 0.02, vol: 0.06 }); },
-  bonus(t) { // a scrapbook page reward
-    [[60, 0], [64, 0.12], [67, 0.24], [72, 0.36], [67, 0.5], [72, 0.62], [76, 0.62], [79, 0.62]].forEach(([n, d]) => { const L = d > 0.6 ? 1.2 : 0.2; tone(t + d, { type: 'sawtooth', f: hz(n), dur: L, vol: 0.1, lp: 2600, lp2: 900, a: 0.012 }); tone(t + d, { type: 'triangle', f: hz(n + 12), dur: L, vol: 0.09 }); });
-    tone(t + 0.62, { type: 'triangle', f: hz(48), dur: 1, vol: 0.25 }); arp(t + 0.75, [84, 88, 91, 96, 100, 103], 0.07, { dur: 0.4, vol: 0.05 }); duck(t, 0.35, 1.8);
-  },
+  click(t) { noise(t, { type: 'bandpass', f: 1500, q: 2, dur: 0.025, vol: 0.22 }); tone(t, { type: 'triangle', f: 210, f2: 130, dur: 0.04, vol: 0.18 }); },
+  bonus(t) { swell(t, [33, 40, 45, 52, 57], { dur: 3.4, vol: 0.075, lp: 280, lp2: 1500, bend: 1 }); boom(t + 1.3, 0.5, 2.2); bowed(t + 1.2, hz(76), 2.2, 0.014); duck(t, 0.25, 3); },
 };
-const GAP = { step: 0.06, coin: 0.05, near: 0.8, print: 0.3, bob: 0.4, enter: 0.5, sell: 0.3 };
+const GAP = { step: 0.06, coin: 0.05, near: 1.8, print: 0.3, bob: 0.4, enter: 0.5, sell: 0.3, new: 0.5 };
 
 function duck(t, to, dur) {
   const g = musicBus.gain; g.cancelScheduledValues(t); g.setTargetAtTime(MUSIC * to, t, 0.05); g.setTargetAtTime(MUSIC, t + dur * 0.6, 0.4);
 }
 
-// ---------------------------------------------------------------- nature sounds, mixed under the music
+// ---------------------------------------------------------------- far away sounds, mixed under the drone
 const AMB = {
-  fire(t, out) { for (let i = 0; i < 5; i++) noise(t + rnd(0, 0.9), { type: 'bandpass', f: rnd(1200, 3600), q: 2, dur: 0.025, vol: rnd(0.05, 0.2), out }); },
-  cricket(t, out) { const f = rnd(4100, 4700), v = rnd(0.02, 0.045); for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) tone(t + k * 0.38 + i * 0.05, { type: 'triangle', f, dur: 0.04, vol: v, a: 0.01, out }); },
-  owl(t, out) { const f = rnd(330, 390); for (const [d, l] of [[0, 0.22], [0.42, 0.18], [0.68, 0.6]]) tone(t + d, { f, f2: f * 0.9, dur: l, vol: 0.17, a: 0.06, vib: 5, out }); },
-  frog(t, out) { const f = rnd(95, 180), n = 2 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) for (let i = 0; i < 4; i++) tone(t + k * 0.3 + i * 0.032, { type: 'sawtooth', f, f2: f * 1.3, dur: 0.035, vol: 0.14, lp: 850, q: 5, out }); },
-  bubble(t, out) { for (let i = 0; i < 3; i++) { const f = rnd(200, 420); tone(t + i * rnd(0.09, 0.16), { f, f2: f * 2.1, dur: 0.08, vol: 0.13, a: 0.015, out }); } },
-  drip(t, out) { const f = rnd(900, 1500); tone(t, { f, f2: f * 1.6, dur: 0.06, vol: 0.09, out }); tone(t + 0.19, { f, f2: f * 1.6, dur: 0.06, vol: 0.03, out }); },
-  crow(t, out) { const f = rnd(420, 500), n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { tone(t + i * 0.34, { type: 'sawtooth', f, f2: f * 0.76, dur: 0.22, vol: 0.075, lp: 1700, q: 3, a: 0.03, vib: 45, vibF: 48, out }); noise(t + i * 0.34, { type: 'bandpass', f: 1500, q: 2, dur: 0.18, vol: 0.05, a: 0.03, out }); } },
-  creak(t, out) { const f = rnd(75, 110); tone(t, { type: 'sawtooth', f, f2: f * 1.5, dur: 0.8, vol: 0.09, lp: 750, q: 9, a: 0.2, vib: 14, vibF: 13, out }); },
-  ice(t, out) { for (let i = 0; i < 5; i++) tone(t + i * rnd(0.05, 0.12), { f: hz(96 + [0, 2, 4, 7, 11][Math.floor(Math.random() * 5)]), dur: 0.7, vol: 0.03, out }); },
-  gust(t, out) { noise(t, { type: 'bandpass', f: 320, f2: 760, q: 2.5, dur: 3.2, vol: 0.2, a: 1.5, out }); },
-  hum(t, out) { const f = hz(rnd(57, 62)); tone(t, { f, f2: f * 1.12, dur: 2.4, vol: 0.09, a: 0.9, vib: 5, vibF: 4.5, out }); },
+  fire(t, out) { grains(t, 7, 1.2, { f: 2200, vol: 0.13 }, out); },
+  gust(t, out) { noise(t, { type: 'bandpass', f: 240, f2: 620, q: 2.2, dur: 4.6, vol: 0.32, a: 2.2, out }); },
+  creak(t, out) { wood(t, rnd(0.7, 1.7), rnd(0.05, 0.1), out); if (Math.random() < 0.4) wood(t + 1.9, 0.5, 0.05, out); },
+  knock(t, out) { const n = 2 + Math.floor(Math.random() * 2), g = rnd(0.32, 0.5); for (let i = 0; i < n; i++) { tone(t + i * g, { type: 'triangle', f: 175, f2: 120, dur: 0.1, vol: 0.14, lp: 600, out }); tone(t + i * g + 0.13, { type: 'triangle', f: 170, f2: 120, dur: 0.12, vol: 0.035, lp: 400, out }); } },   // wood on wood, with an echo
+  owl(t, out) { const f = rnd(270, 320); for (const [d, l] of [[0, 0.3], [0.55, 0.2], [0.85, 0.9]]) for (const [e, v] of [[0, 0.1], [0.34, 0.03]]) tone(t + d + e, { f, f2: f * 0.86, dur: l, vol: v, a: 0.09, vib: 4, out }); },
+  howl(t, out) { const f = rnd(230, 300); for (const [e, v] of [[0, 0.06], [0.45, 0.025], [0.9, 0.012]]) { tone(t + e, { type: 'triangle', f: f * 0.72, f2: f * 1.28, dur: 1.1, vol: v, a: 0.5, lp: 900, out }); tone(t + e + 0.75, { type: 'triangle', f: f * 1.25, f2: f * 0.8, dur: 2.3, vol: v, a: 0.35, lp: 900, vib: 4, vibF: 4.5, out }); } },
+  bellow(t, out) { const f = rnd(68, 90); for (const [e, v] of [[0, 0.15], [0.5, 0.05]]) tone(t + e, { type: 'sawtooth', f, f2: f * 0.68, dur: 1.9, vol: v, a: 0.5, lp: 520, lp2: 230, q: 4, vib: 5, vibF: 17, out }); },   // something big, far off
+  fox(t, out) { const f = rnd(620, 760); for (const [e, v] of [[0, 0.028], [0.3, 0.012]]) { tone(t + e, { type: 'sawtooth', f, f2: f * 0.62, dur: 0.65, vol: v, a: 0.09, lp: 1500, q: 3, vib: 50, vibF: 31, out }); noise(t + e, { type: 'bandpass', f: 1300, q: 3, dur: 0.6, vol: v, a: 0.1, out }); } },
+  crow(t, out) { const f = rnd(340, 410), n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { tone(t + i * 0.5, { type: 'sawtooth', f, f2: f * 0.7, dur: 0.32, vol: 0.05, lp: 1300, q: 3, a: 0.04, vib: 45, vibF: 41, out }); noise(t + i * 0.5, { type: 'bandpass', f: 1200, q: 2, dur: 0.26, vol: 0.04, a: 0.04, out }); } },
+  cricket(t, out) { const f = rnd(3700, 4200), v = rnd(0.006, 0.014); for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) tone(t + k * 0.62 + i * 0.06, { type: 'triangle', f, dur: 0.045, vol: v, a: 0.012, out }); },
+  frog(t, out) { const f = rnd(70, 105); for (let i = 0; i < 9; i++) tone(t + i * 0.045, { type: 'sawtooth', f, f2: f * 1.2, dur: 0.045, vol: 0.09 * (1 - i / 14), lp: 620, q: 5, out }); },
+  bubble(t, out) { for (let i = 0; i < 3; i++) { const f = rnd(110, 230); tone(t + i * rnd(0.12, 0.25), { f, f2: f * 2, dur: 0.11, vol: 0.15, a: 0.02, out }); } },
+  drip(t, out) { const f = rnd(700, 1200); for (const [e, v] of [[0, 0.07], [0.24, 0.024], [0.48, 0.009]]) tone(t + e, { f, f2: f * 1.5, dur: 0.07, vol: v, out }); },
+  ice(t, out) { const f = rnd(1300, 1900); tone(t, { f, f2: f * 0.3, dur: 0.5, vol: 0.06, out }); tone(t + 0.02, { f: 95, f2: 46, dur: 0.9, vol: 0.22, out }); noise(t, { type: 'highpass', f: 3000, dur: 0.06, vol: 0.1, out }); },   // a lake cracks
+  rustle(t, out) { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) grains(t + i * rnd(0.4, 0.62), 7, 0.2, { f: 3300, vol: 0.07 }, out); },   // steps that are not yours
+  breath(t, out) { breath(t, rnd(2.4, 3.4), 0.13, rnd(300, 520), out); },
+  whisper(t, out) { for (let i = 0; i < 6; i++) noise(t + i * rnd(0.13, 0.19), { type: 'bandpass', f: rnd(1500, 3400), q: 3.5, dur: rnd(0.09, 0.2), vol: rnd(0.02, 0.05), a: 0.04, out }); },
 };
 
-// ---------------------------------------------------------------- music
-const MAJ = [0, 2, 4, 5, 7, 9, 11], MIX = [0, 2, 4, 5, 7, 9, 10], DOR = [0, 2, 3, 5, 7, 9, 10], LYD = [0, 2, 4, 6, 7, 9, 11], HMN = [0, 2, 3, 5, 7, 8, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
-const _ = null;
-// pick: chord notes over 16 steps (scale steps above the chord root); prog: chord roots; wind: [filter Hz, volume, sweep seconds]
-// amb: [nature sound, chance on each half bar]; bass: steps with a bass note; perc: percussion style
+// ---------------------------------------------------------------- music: a drone that never settles, and a few wrong notes
+// root: midi note of the drone; rub: half steps of the note that beats against it; notes: sparse tones above the root;
+// voice, nv: how and how loud they sound; rest: chance that a bar stays empty; pulse: loudness of the slow sub beat; wind: [filter Hz, volume, sweep seconds]
+// amb: [far sound, chance on each half bar]
 const SONGS = {
-  lodge: { root: 55, scale: MAJ, bpm: 92, prog: [0, 4, 5, 3], swing: 0.12, seed: 11, voice: 'pluck', pick: [0, _, 4, _, 7, _, 4, 9, _, _, 4, _, 7, _, 2, _], pv: 0.5, lead: 'whistle', oct: 12, dens: 0.3, lv: 0.1, bass: [0, 8], pad: 0.03, perc: 'brush', wind: [260, 0.03, 9], amb: [['fire', 0.9]] },
-  woods: { root: 50, scale: DOR, bpm: 78, prog: [0, 3, 0, 6], swing: 0.06, seed: 21, voice: 'pluck', pick: [0, _, _, 4, _, _, 9, _, 7, _, _, 4, _, _, _, _], pv: 0.42, lead: 'flute', oct: 24, dens: 0.26, lv: 0.13, bass: [0], pad: 0.05, perc: '', wind: [380, 0.07, 8], amb: [['cricket', 0.55], ['owl', 0.09], ['gust', 0.07]] },
-  swamp: { root: 52, scale: MIN, bpm: 72, prog: [0, 5, 0, 1], swing: 0.3, seed: 47, voice: 'marimba', pick: [0, _, _, 2, _, 4, _, _, 7, _, _, 4, _, 1, _, _], pv: 0.26, lead: 'reed', oct: 12, dens: 0.2, lv: 0.06, bass: [0, 6, 10], pad: 0.045, perc: 'drops', wind: [240, 0.09, 11], amb: [['frog', 0.3], ['bubble', 0.25], ['drip', 0.35], ['cricket', 0.15]] },
-  pines: { root: 45, scale: MIN, bpm: 64, prog: [0, 3, 5, 4], swing: 0, seed: 34, voice: 'bell', pick: [0, _, _, _, 11, _, _, _, 9, _, _, _, _, _, 7, _], pv: 0.1, lead: 'flute', oct: 24, dens: 0.18, lv: 0.12, bass: [0], pad: 0.08, perc: 'heart', wind: [480, 0.13, 7], amb: [['gust', 0.2], ['owl', 0.1], ['creak', 0.1], ['hum', 0.09]] },
-  frost: { root: 53, scale: LYD, bpm: 70, prog: [0, 1, 4, 0], swing: 0, seed: 63, voice: 'bell', pick: [7, _, 9, _, 11, _, 9, _, 14, _, 11, _, 9, _, _, _], pv: 0.085, lead: 'glass', oct: 24, dens: 0.2, lv: 0.08, bass: [0], pad: 0.06, perc: 'sleigh', wind: [820, 0.08, 6], amb: [['ice', 0.22], ['gust', 0.2]] },
-  fields: { root: 55, scale: HMN, bpm: 86, prog: [0, 3, 0, 4], swing: 0.34, seed: 58, voice: 'pluck', pick: [0, _, 4, 7, _, 4, 2, _, 0, _, 4, 7, _, 9, _, _], pv: 0.36, lead: 'whistle', oct: 12, dens: 0.24, lv: 0.09, bass: [0, 8], pad: 0.035, perc: 'hay', wind: [560, 0.08, 9], amb: [['crow', 0.13], ['cricket', 0.35], ['creak', 0.12], ['gust', 0.1]] },
+  lodge: { root: 41, rub: 7.04, bpm: 46, notes: [12, 15, 19, 24, 27], voice: 'string', nv: 0.2, rest: 0.4, drone: 0.05, pulse: 0, wind: [230, 0.1, 13], amb: [['fire', 0.9], ['creak', 0.14], ['gust', 0.12], ['knock', 0.03]] },
+  woods: { root: 38, rub: 6, bpm: 44, notes: [12, 13, 18, 19, 25], voice: 'string', nv: 0.17, rest: 0.55, drone: 0.075, pulse: 0.2, wind: [320, 0.16, 11], amb: [['whisper', 0.12], ['owl', 0.07], ['creak', 0.14], ['rustle', 0.09], ['cricket', 0.25], ['howl', 0.03]] },
+  swamp: { root: 36, rub: 1.02, bpm: 40, notes: [12, 13, 17, 18, 24], voice: 'hollow', nv: 0.075, rest: 0.6, drone: 0.075, pulse: 0.16, wind: [210, 0.17, 15], amb: [['frog', 0.17], ['bubble', 0.22], ['drip', 0.3], ['breath', 0.09], ['bellow', 0.05]] },
+  pines: { root: 33, rub: 6.03, bpm: 40, notes: [24, 25, 30, 31, 36], voice: 'hollow', nv: 0.06, rest: 0.65, drone: 0.09, pulse: 0.26, wind: [400, 0.22, 9], amb: [['gust', 0.22], ['creak', 0.2], ['knock', 0.08], ['bellow', 0.05], ['breath', 0.07]] },
+  frost: { root: 40, rub: 1.03, bpm: 38, notes: [24, 31, 32, 37, 43], voice: 'glass', nv: 0.03, rest: 0.55, drone: 0.06, pulse: 0.14, wind: [720, 0.19, 8], amb: [['gust', 0.3], ['ice', 0.08], ['howl', 0.06], ['creak', 0.06], ['whisper', 0.05]] },
+  fields: { root: 37, rub: 6, bpm: 44, notes: [12, 18, 19, 20, 24], voice: 'string', nv: 0.18, rest: 0.55, drone: 0.07, pulse: 0.2, wind: [560, 0.18, 10], amb: [['crow', 0.08], ['rustle', 0.2], ['creak', 0.17], ['gust', 0.12], ['fox', 0.04], ['breath', 0.05]] },
 };
-const deg = (s, d) => s.root + s.scale[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
-
 const VOICE = {
-  pluck: (t, f, v, out) => pluck(t, { f, dur: 1.5, vol: v, lp: 2400, out }),
-  marimba: (t, f, v, out) => { tone(t, { f, dur: 0.4, vol: v, out }); tone(t, { f: f * 4, dur: 0.07, vol: v * 0.3, out }); },
-  bell: (t, f, v, out) => { tone(t, { f, dur: 1.6, vol: v, out }); tone(t, { f: f * 2.76, dur: 0.5, vol: v * 0.3, out }); },
-  whistle: (t, f, v, out) => tone(t, { f, dur: 0.75, vol: v, a: 0.05, vib: 5, vibF: 5.5, out }),
-  flute: (t, f, v, out) => { tone(t, { type: 'triangle', f, dur: 1.3, vol: v, a: 0.1, lp: 1700, vib: 4, vibF: 4.8, out }); noise(t, { type: 'bandpass', f: f * 2, q: 4, dur: 0.3, vol: v * 0.25, a: 0.05, out }); },
-  reed: (t, f, v, out) => tone(t, { type: 'square', f, dur: 0.8, vol: v, a: 0.06, lp: 900, q: 2, vib: 3, vibF: 5, out }),
-  glass: (t, f, v, out) => { tone(t, { f, dur: 1.8, vol: v, a: 0.08, vib: 3, vibF: 4, out }); tone(t + 0.02, { f: f * 1.5, dur: 1.2, vol: v * 0.25, a: 0.1, out }); },
-};
-const PERC = {
-  brush(t, i, out) { if (i % 8 === 4) noise(t, { type: 'bandpass', f: 2400, q: 0.8, dur: 0.12, vol: 0.09, a: 0.02, out }); if (i % 8 === 0) tone(t, { f: 95, f2: 55, dur: 0.12, vol: 0.25, out }); },
-  drops(t, i, out) { if (i === 4 || i === 12) tone(t, { f: 150, f2: 90, dur: 0.16, vol: 0.2, out }); if (i === 7 || i === 14) noise(t, { type: 'bandpass', f: 1500, q: 5, dur: 0.04, vol: 0.12, out }); },
-  heart(t, i, out) { if (i === 0 || i === 3) tone(t, { f: 70, f2: 42, dur: 0.24, vol: i ? 0.18 : 0.3, out }); },
-  sleigh(t, i, out) { if (i % 4 === 0) noise(t, { type: 'highpass', f: 7800, dur: 0.09, vol: i % 8 ? 0.02 : 0.035, a: 0.01, out }); },
-  hay(t, i, out) { if (i % 8 === 4) noise(t, { type: 'bandpass', f: 3200, q: 1.2, dur: 0.06, vol: 0.07, out }); if (i === 0 || i === 10) tone(t, { f: 100, f2: 58, dur: 0.13, vol: 0.25, out }); },
+  string: (t, f, v, out) => { pluck(t, { f, dur: 2.1, vol: v, lp: 1100, out }); pluck(t + 0.03, { f: f * 1.013, dur: 2, vol: v * 0.6, lp: 800, out }); },   // an old piano wire, out of tune
+  hollow: (t, f, v, out) => { for (const d of [-14, 17]) tone(t, { type: 'triangle', f, f2: f * 0.985, dur: 3.6, vol: v, a: 1.1, lp: 900, det: d, vib: 2, vibF: 3.4, out }); noise(t, { type: 'bandpass', f: f * 2, q: 7, dur: 3, vol: v * 1.3, a: 1, out }); },
+  glass: (t, f, v, out) => { for (const [m, k] of [[1, 1], [1.007, 0.8], [2.76, 0.18]]) tone(t, { f: f * m, dur: 4, vol: v * k, a: 0.9, vib: 2, vibF: 3, out }); },
 };
 
-function melody(song) { // 4 bars of 16 steps; bars 0 and 2 share a motif so the loop has a hook
-  let s = song.seed * 7919; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, out = new Array(64).fill(null); let d = 4;
-  for (let b = 0; b < 4; b++) for (let i = 0; i < 16; i += 2) {
-    if (b === 2 && i < 10) { out[32 + i] = out[i]; continue; }
-    if (r() > (i % 4 === 0 ? song.dens + 0.3 : song.dens)) continue;
-    d += Math.floor(r() * 5) - 2; if (d < 0) d += 3; if (d > 8) d -= 3;
-    if (i === 0) d = song.prog[b] % 7 + [0, 2, 4][Math.floor(r() * 3)] - (song.prog[b] > 4 ? 5 : 0);
-    out[b * 16 + i] = d;
+function playStep(tr, t) { // 16 steps to a bar; almost everything is left to chance so that no loop is heard
+  const s = tr.song, i = tr.step % 16, bar = Math.floor(tr.step / 16), out = tr.bus, spb = 60 / s.bpm / 4;
+  if (i % 8 === 0) for (const [name, chance] of s.amb) if (Math.random() < chance) AMB[name](t + rnd(0, spb * 7), out);
+  if (i === 0) tr.at = Math.random() < s.rest ? [] : [pick([0, 2, 3]), Math.random() < 0.45 ? pick([7, 9, 10, 13]) : -1];
+  if (tr.at?.includes(i)) VOICE[s.voice](t + rnd(0, 0.09), hz(s.root + pick(s.notes) + rnd(-0.16, 0.16)), s.nv * rnd(0.6, 1), out);
+  if (s.pulse && bar % 8 > 3 && (i === 0 || i === 2)) { tone(t, { f: 64, f2: 37, dur: 0.4, vol: s.pulse * (i ? 0.6 : 1), a: 0.02, out }); tone(t, { type: 'triangle', f: 104, f2: 60, dur: 0.2, vol: s.pulse * (i ? 0.2 : 0.35), a: 0.015, lp: 240, out }); }
+  if (i === 0 && bar % 6 === 5) swell(t, [s.root + 12, s.root + 12 + s.rub, s.root + 25], { dur: spb * 22, vol: 0.05, lp: 240, lp2: 760, bend: 0.97, out });
+}
+
+function startBed(tr) { // endless: wind with a slow sweep, and the drone (each part drifts on its own clock)
+  const s = tr.song, [f, vol, secs] = s.wind, make = (c, p) => { const n = ctx['create' + c](); for (const k in p) n[k].value = p[k]; return n; };
+  const lfo = (hz, amt, to) => { const l = make('Oscillator', { frequency: hz }), g = make('Gain', { gain: amt }); l.connect(g); g.connect(to); l.start(); tr.nodes.push(l); };
+  const w = ctx.createBufferSource(), b = make('BiquadFilter', { frequency: f, Q: 1.3 }), g = make('Gain', { gain: vol }); b.type = 'bandpass'; w.buffer = noiseBuf; w.loop = true; w.playbackRate.value = 0.8;
+  w.connect(b); b.connect(g); g.connect(tr.bus); w.start(); tr.nodes.push(w); lfo(1 / secs, f * 0.4, b.frequency); lfo(1 / (secs * 0.63), vol * 0.55, g.gain);
+  const lp = make('BiquadFilter', { frequency: 260, Q: 2.5 }), dg = make('Gain', { gain: 1 }); lp.type = 'lowpass'; lp.connect(dg); dg.connect(tr.bus); lfo(1 / 17, 120, lp.frequency); lfo(1 / 11, 0.3, dg.gain);
+  for (const [n, type, det, v] of [[0, 'sawtooth', -6, 1], [0, 'sawtooth', 7, 1], [12, 'sawtooth', 3, 0.5], [12 + s.rub, 'triangle', -4, 0.7], [0, 'sine', 0, 1.8]]) {
+    const o = make('Oscillator', { frequency: hz(s.root + n), detune: det }), og = make('Gain', { gain: s.drone * v }); o.type = type; o.connect(og); og.connect(lp); o.start(); tr.nodes.push(o);
   }
-  return out;
-}
-
-function playStep(tr, t) {
-  const s = tr.song, st = tr.step % 64, i = st % 16, bar = st >> 4, loop = (tr.step >> 6) % 4, c = s.prog[bar], out = tr.bus, spb = 60 / s.bpm / 4;
-  if (i % 8 === 0) for (const [name, chance] of s.amb) if (Math.random() < chance) AMB[name](t + rnd(0, spb * 6), out);
-  if (i % 2) t += s.swing * spb;
-  if (s.bass.includes(i)) { let n = deg(s, c + (i === 8 ? 4 : 0)) - 12; while (n > 48) n -= 12; while (n < 33) n += 12; tone(t, { type: 'triangle', f: hz(n), dur: spb * (s.bass.length > 1 ? 5 : 12), vol: 0.32, a: 0.015, lp: 600, out }); }
-  if (i === 0) for (const k of [0, 2, 4]) tone(t, { type: 'sawtooth', f: hz(deg(s, c + k) + (s.root < 48 ? 12 : 0)), dur: spb * 17, vol: s.pad, a: 1, lp: 420, lp2: 700, det: k * 3 - 6, out });
-  const p = s.pick[i]; if (p !== _) VOICE[s.voice](t, hz(deg(s, c + p)), s.pv * rnd(0.85, 1), out);
-  // the lead rests for half of the loops so it does not wear out
-  const m = tr.mel[st]; if (m !== null && loop % 2 === 1) VOICE[s.lead](t, hz(deg(s, m) + s.oct), s.lv, out);
-  PERC[s.perc]?.(t, i, out);
-}
-
-function startWind(tr, [f, vol, secs]) { // endless soft noise with a slow sweep
-  const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lf = ctx.createGain(), lg = ctx.createGain();
-  s.buffer = noiseBuf; s.loop = true; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.1; g.gain.value = vol; l.frequency.value = 1 / secs; lf.gain.value = f * 0.35; lg.gain.value = vol * 0.5;
-  l.connect(lf); lf.connect(b.frequency); l.connect(lg); lg.connect(g.gain); s.connect(b); b.connect(g); g.connect(tr.bus); s.start(); l.start(); tr.nodes = [s, l];
 }
 function startTrack() {
   if (!ctx || !wanted) return;
   const now = ctx.currentTime;
-  for (const tr of tracks) if (!tr.end) { tr.end = now + 1.6; tr.bus.gain.cancelScheduledValues(now); tr.bus.gain.setTargetAtTime(0, now, 0.3); }
+  for (const tr of tracks) if (!tr.end) { tr.end = now + 2.2; tr.bus.gain.cancelScheduledValues(now); tr.bus.gain.setTargetAtTime(0, now, 0.45); }
   if (!wanted.song) return;
-  const bus = ctx.createGain(); bus.gain.setValueAtTime(0.0001, now); bus.gain.linearRampToValueAtTime(1, now + 1.2); bus.connect(musicBus);
-  const tr = { song: wanted.song, mel: melody(wanted.song), bus, step: 0, next: now + 0.1, end: 0, nodes: [] };
-  tracks.push(tr); startWind(tr, wanted.song.wind);
+  const bus = ctx.createGain(); bus.gain.setValueAtTime(0.0001, now); bus.gain.linearRampToValueAtTime(1, now + 2.5); bus.connect(musicBus);
+  const tr = { song: wanted.song, bus, step: 0, next: now + 0.1, end: 0, nodes: [] };
+  tracks.push(tr); startBed(tr);
 }
 function pump() {
   if (!ctx || ctx.state !== 'running') return;

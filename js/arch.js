@@ -1,146 +1,126 @@
-// Walk-through archways: one look per zone plus 'lodge'. Front faces +z, opening 5 wide and 5.5 tall.
+// The gates: buildArch(E, { label, style }) -> { group, update(dt, t) }. Opening 5 wide and 5.5 tall, at the origin, front +z.
+// style = woods | swamp | pines | frost | fields | lodge. Also exports Build: natural timber, limbs and stones made of E.mat materials (used by zones).
 import * as THREE from 'three';
-import { box, ball, rock, cone, cyl, torus, group, at, rng, mat, bake } from './kit.js';
+import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
+const V = (x, y, z) => new THREE.Vector3(x, y, z), BASE = new URL('..', import.meta.url).href;
+export const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const h3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+const n3 = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = q => q * q * (3 - 2 * q), u = f(x - i), v = f(y - j), w = f(z - k), L = (a, b, t) => a + (b - a) * t; return L(L(L(h3(i, j, k), h3(i + 1, j, k), u), L(h3(i, j + 1, k), h3(i + 1, j + 1, k), u), v), L(L(h3(i, j, k + 1), h3(i + 1, j, k + 1), u), L(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), u), v), w); };
 
-const glow = (c, ei = 1.4) => mat(c, { emissive: c, ei });
-// A round beam between two points.
-const UP = new THREE.Vector3(0, 1, 0), _a = new THREE.Vector3(), _b = new THREE.Vector3();
-export function beam(color, r1, r2, a, b, seg = 7) {
-  _a.set(...a); _b.set(...b); const d = _b.clone().sub(_a), m = cyl(color, r2, r1, d.length(), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, seg);
-  m.quaternion.setFromUnitVectors(UP, d.normalize()); return m;
-}
-
-// ---- text signs (canvas, redrawn when the font has arrived)
-let fontReady;
-function font() {
-  if (!fontReady) {
-    let have = false; document.fonts.forEach(f => { if (/Lilita/.test(f.family)) have = true; });
-    if (!have) { const f = new FontFace('Lilita One', `url(${new URL('../fonts/lilita-one.woff2', import.meta.url)})`); document.fonts.add(f); }
-    fontReady = document.fonts.load('80px "Lilita One"').catch(() => 0);
+// The photo materials are triplanar in local space, with the grain along local y. So pieces are sorted by their main direction into
+// three meshes per material (y up, y along x, y along z): the grain then runs along every beam.
+const AX = [new THREE.Quaternion(), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))];
+export class Build {
+  constructor(E, seed = 7) { this.E = E; this.r = rng(seed); this.b = new Map(); }
+  add(mat, geo, tint = '#777', dir = null, shade = null) {
+    const a = dir ? [Math.abs(dir.y), Math.abs(dir.x), Math.abs(dir.z)] : [1, 0, 0], k = a.indexOf(Math.max(...a)), p = geo.attributes.position, c = new Float32Array(p.count * 3), t = new THREE.Color(tint), v = V(0, 0, 0), one = .82 + this.r() * .36;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const s = one * (.72 + .5 * n3(v.x * .9, v.y * .5, v.z * .9)) * (shade ? shade(v) : 1); c[i * 3] = t.r * s; c[i * 3 + 1] = t.g * s; c[i * 3 + 2] = t.b * s; }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.deleteAttribute('uv'); if (k) geo.applyQuaternion(AX[k].clone().invert()); if (geo.index) geo = geo.toNonIndexed();
+    const id = mat + '|' + k; (this.b.get(id) || this.b.set(id, []).get(id)).push(geo); return this;
   }
-  return fontReady;
-}
-// draw(g, w, h) paints the canvas; it runs again after the font is loaded.
-export function canvasTex(w, h, draw) {
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const g = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const run = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); draw(g, w, h); t.needsUpdate = true; };
-  run(); font().then(run); return t;
-}
-export function fitText(g, text, x, y, maxW, size, fill, ink = '#24160c', lw = .16) {
-  g.font = `${size}px "Lilita One", "Arial Black", sans-serif`; const w = g.measureText(text).width; if (w > maxW) { size *= maxW / w; g.font = `${size}px "Lilita One", "Arial Black", sans-serif`; }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  if (lw) { g.lineWidth = size * lw * 2; g.strokeStyle = ink; g.strokeText(text, x, y); }
-  g.fillStyle = fill; g.fillText(text, x, y);
-}
-// One mesh with the text on both sides, d = distance of each face from the middle.
-function twoSided(tex, w, h, y, d) {
-  const x = w / 2, a = y - h / 2, b = y + h / 2, geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([-x, a, d, x, a, d, x, b, d, -x, b, d, x, a, -d, -x, a, -d, -x, b, -d, x, b, -d], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); geo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
-}
-
-// ---- the swirling curtain
-const curtainGeo = new THREE.PlaneGeometry(5.3, 5.7).translate(0, 2.8, 0);
-function curtain(color) {
-  const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color).convertLinearToSRGB() } },
-    vertexShader: 'varying vec2 v; void main(){ v = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec2 v; uniform float t; uniform vec3 c;
-      void main(){ float r = length(v*vec2(.9,1.)), a = atan(v.y, v.x);
-        float s = sin(a*3. + r*7. - t*1.6) * .5 + .5, q = sin(a*5. - r*11. + t*2.3 + sin(t*.7)*2.) * .5 + .5, w = sin(v.y*9. + sin(v.x*5. + t)*1.6 - t*2.) * .5 + .5;
-        float k = s*s*.55 + q*q*q*.4 + w*.2, rim = smoothstep(.55, 1., max(abs(v.x), abs(v.y)));
-        vec2 p = v*7. + vec2(sin(t*.5)*.4, -t*.9), id = floor(p); float h = fract(sin(dot(id, vec2(12.9, 78.2)))*43758.5);
-        float dots = smoothstep(.16, .02, length(fract(p) - .3 - .4*vec2(h, fract(h*7.)))) * step(.72, h);
-        gl_FragColor = vec4(mix(c*c*.7, mix(c, vec3(1.), .4), clamp(k*.85 + dots, 0., 1.)), clamp(.5 + k*.35 + rim*.25 + dots*.5, 0., .95)); }`,
-  });
-  const o = new THREE.Mesh(curtainGeo, m); o.renderOrder = 2; return o;
+  // squared timber or board from a to b; w along `side`, d across; worn edges, uneven
+  board(mat, a, b, w, d, tint, { side = V(1, 0, 0), wear = .05, shade } = {}) {
+    const y = b.clone().sub(a), L = y.length(); y.normalize(); const z = side.clone().cross(y).normalize(), x = y.clone().cross(z), n = Math.max(1, Math.min(8, Math.round(L / 1.6))), g = new THREE.BoxGeometry(w, L, d, 1, n, 1), p = g.attributes.position, s = this.r() * 99;
+    for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), q = Math.round((Y / L + .5) * n), e = q === 0 || q === n ? 2.2 : 1; p.setXYZ(i, X + (h3(q, s, X > 0 ? 1 : 2) - .5) * wear * 2 * Math.min(1, w * 2), Y + (h3(X > 0 ? 3 : 4, s, Z > 0 ? 1 : 2) - .5) * wear * (e > 1 ? 4 : 0), Z + (h3(q, s + 5, Z > 0 ? 1 : 2) - .5) * wear * Math.min(1, d * 3)); }
+    g.computeVertexNormals(); g.applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition(a.clone().add(b).multiplyScalar(.5))); return this.add(mat, g, tint, y, shade);
+  }
+  // round limb, trunk, rope or wire through points
+  limb(mat, pts, r0, r1, tint, { seg = 10, rough = .22, ridge = .1, n = 0, flare = 0, shade } = {}) {
+    const C = new THREE.CatmullRomCurve3(pts), L = C.getLength(); n ||= Math.max(2, Math.min(26, Math.round(L / .5))); const g = new THREE.TubeGeometry(C, n, 1, seg, false), p = g.attributes.position, q = V(0, 0, 0), v = V(0, 0, 0), s = this.r() * 50;
+    for (let i = 0; i <= n; i++) { const t = i / n; C.getPointAt(t, q); const R = r0 + (r1 - r0) * t + flare * Math.exp(-t * L * 1.1); for (let j = 0; j <= seg; j++) { const k = i * (seg + 1) + j, a = (j % seg) / seg * 6.283; v.fromBufferAttribute(p, k).sub(q); const f = R * (1 + (n3(Math.cos(a) * 1.4 + s, t * L * .55, Math.sin(a) * 1.4) - .5) * rough * 2 + Math.sin(a * 5 + t * L * .6 + s) * ridge); p.setXYZ(k, q.x + v.x * f, q.y + v.y * f, q.z + v.z * f); } }
+    g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i <= n; i++) { const a = i * (seg + 1), b = a + seg; v.fromBufferAttribute(N, a).add(q.fromBufferAttribute(N, b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
+    return this.add(mat, g, tint, pts[pts.length - 1].clone().sub(pts[0]).normalize(), shade);
+  }
+  // lump: field stone, snow cap, moss pad, soil
+  lump(mat, x, y, z, w, h, d, tint, { rough = .35, det = 2, shade } = {}) {
+    const g = new THREE.IcosahedronGeometry(.5, det), p = g.attributes.position, v = V(0, 0, 0), s = this.r() * 90; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const f = 1 + (n3(v.x * 2.6 + s, v.y * 2.6, v.z * 2.6) - .5) * rough * 2 + (n3(v.x * 7 + s, v.y * 7, v.z * 7) - .5) * rough * .5; p.setXYZ(i, v.x * f * w + x, v.y * f * h + y, v.z * f * d + z); }
+    // smooth normals although the icosahedron has no index
+    const m = new Map(); g.computeVertexNormals(); const N = g.attributes.normal, key = i => `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; for (let i = 0; i < p.count; i++) { const k = key(i), q = m.get(k) || m.set(k, V(0, 0, 0)).get(k); q.x += N.getX(i); q.y += N.getY(i); q.z += N.getZ(i); } for (let i = 0; i < p.count; i++) { const q = m.get(key(i)).clone().normalize(); N.setXYZ(i, q.x, q.y, q.z); }
+    return this.add(mat, g, tint, null, shade);
+  }
+  done(parent = new THREE.Group(), cast = true) { for (const [id, gs] of this.b) { const [mat, k] = id.split('|'), m = new THREE.Mesh(mergeGeometries(gs), this.E.mat(mat, { vc: true })); m.quaternion.copy(AX[+k]); m.castShadow = cast; m.receiveShadow = true; parent.add(m); } this.b.clear(); return parent; }
 }
 
-// ---- decorations: each gets the group g and a random r; everything is baked afterwards
-const both = f => { f(-1); f(1); };            // left and right post
-const faces = f => { f(1); f(-1); };           // front and back
+// ---------- the sign: routed letters with old paint on real wood
+let woodImg; const wood = () => woodImg ||= new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = BASE + 'assets/mat/wood_d.webp'; });
+let fontP; const font = () => fontP ||= (async () => { try { const f = new FontFace('Gate Sign', `url(${BASE}fonts/barlow-condensed-700.woff2)`); document.fonts.add(await f.load()); } catch { /* a system font then */ } })();
+function signTex(label, frost) {
+  const W = 1024, H = 400, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, cv = mk(), em = mk(), map = new THREE.CanvasTexture(cv), glow = new THREE.CanvasTexture(em); map.colorSpace = glow.colorSpace = THREE.SRGBColorSpace; map.anisotropy = glow.anisotropy = 8;
+  const g = cv.getContext('2d'); g.fillStyle = '#3a2f25'; g.fillRect(0, 0, W, H);
+  Promise.all([wood(), font()]).then(([img]) => { const r = rng(label.length * 77 + 5), words = label.toUpperCase().split(' '), lines = words.length > 1 ? [words.slice(0, -1).join(' '), words.at(-1)] : words;
+    for (let b = 0; b < 3; b++) { const y = b * H / 3; if (img) { g.save(); g.beginPath(); g.rect(0, y, W, H / 3); g.clip(); g.translate(W / 2, y + H / 6); g.rotate(Math.PI / 2); g.drawImage(img, -300 + b * 60, -W / 2, 600, W); g.restore(); } g.fillStyle = `rgba(${b === 1 ? '22,16,10' : '14,11,8'},${.42 + r() * .14})`; g.fillRect(0, y, W, H / 3); g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(0, y - 2, W, 4); }
+    const L = mk(), l = L.getContext('2d'); l.textAlign = 'center'; l.textBaseline = 'middle'; lines.forEach((s, i) => { let z = lines.length > 1 ? 205 : 270; l.font = `700 ${z}px "Gate Sign", sans-serif`; const w = l.measureText(s).width; if (w > W - 110) { z *= (W - 110) / w; l.font = `700 ${z}px "Gate Sign", sans-serif`; } l.fillStyle = '#fff'; l.fillText(s, W / 2 + (r() - .5) * 14, lines.length > 1 ? 108 + i * 188 : H / 2 + 8); });
+    const tint = c => { const q = mk(), x = q.getContext('2d'); x.drawImage(L, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = c; x.fillRect(0, 0, W, H); return q; };
+    g.drawImage(tint('rgba(0,0,0,.9)'), -5, -6); g.drawImage(tint('rgba(150,125,92,.5)'), 3, 4);     // cut edge: shadow above, light below
+    l.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { l.globalAlpha = .25 + r() * .6; const w = 6 + r() * 60; l.fillRect(r() * W, r() * H, w, .6 + r() * 1.8); } for (let i = 0; i < 260; i++) { l.globalAlpha = r() * .7; l.beginPath(); l.ellipse(r() * W, r() * H, 2 + r() * 10, 1 + r() * 4, 0, 0, 7); l.fill(); }
+    g.drawImage(tint(frost ? '#c9d3da' : '#cbbd9c'), 0, 0);
+    for (let i = 0; i < 26; i++) { const x = r() * W, w = 6 + r() * 26, q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(8,6,4,.42)'); q.addColorStop(.3 + r() * .6, 'rgba(8,6,4,0)'); g.fillStyle = q; g.fillRect(x, 0, w, H); }
+    const e = em.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, W, H); e.drawImage(tint('#a3977c'), 0, 0); map.needsUpdate = glow.needsUpdate = true; });
+  return { map, glow };
+}
+
+// ---------- fog that fills the gate: seven torn sheets, darker than the air around it
+const FOG = `varying vec3 p; varying float dv, sd; uniform float time; uniform vec3 col, lam;
+  float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+  float fb(vec2 q){ return n(q) * .5 + n(q * 2.1 + 3.) * .3 + n(q * 4.3 + 7.) * .2; }
+  void main(){ vec2 q = p.xy * vec2(.42, .5) + vec2(sd * 3.7 + time * .05 * (mod(sd, 2.) * 2. - 1.), sd - time * .07); float k = fb(q + fb(q * 1.6 - time * .04) * 1.3);
+    float o = step(.8, abs(p.z)), e = smoothstep(2.95, 2.1 - o, abs(p.x) + (k - .5) * o) * mix(smoothstep(6.3, 4.2, p.y + (k - .5) * 1.6), smoothstep(2.1, .1, p.y + (k - .5) * 2.4) * smoothstep(-.2, .25, p.y) * .75, o), a = e * smoothstep(.2, .66, k + (1. - p.y / 6.) * .22) * .56 * smoothstep(.2, 1.4, dv);
+    gl_FragColor = vec4(col * mix(.22, 2.3, smoothstep(.38, .74, k)) * (1.25 - p.y * .1) + lam * smoothstep(.35, .75, k) / (1. + dv * dv * .03), a);
+    #include <colorspace_fragment>
+  }`;
+function fogSheets(E) {
+  const gs = []; for (let i = 0; i < 7; i++) { const g = new THREE.PlaneGeometry(6, 6.4, 1, 1).translate(0, 3.15, (i - 3) * .24), s = new Float32Array(4).fill(i + 1); g.setAttribute('s', new THREE.BufferAttribute(s, 1)); gs.push(g); }
+  for (const z of [-1.9, -1.35, -.95, .95, 1.35, 1.9]) { const g = new THREE.PlaneGeometry(6.4, 2.6).translate(0, 1.1, z); g.setAttribute('s', new THREE.BufferAttribute(new Float32Array(4).fill(11 + z * 2), 1)); gs.push(g); }   // it creeps out over the ground
+  const u = { time: { value: 0 }, col: { value: new THREE.Color() }, lam: { value: new THREE.Color() } }, m = new THREE.Mesh(mergeGeometries(gs), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u, fragmentShader: FOG, vertexShader: 'attribute float s; varying vec3 p; varying float dv, sd; void main(){ p = position; sd = s; vec4 m = modelViewMatrix * vec4(position, 1.); dv = -m.z; gl_Position = projectionMatrix * m; }' }));
+  m.renderOrder = 6; return { mesh: m, update(dt) { u.time.value += dt; u.col.value.copy(E.scene.fog.color).multiplyScalar(.62); const L = E.lantern; u.lam.value.set(L.color).lerp(u.col.value.clone().setScalar(.62), .55).multiplyScalar(.085 * L.k * L.power); } };
+}
+
+// ---------- one look per place
+const both = f => { f(-1); f(1); }, damp = v => .45 + .55 * Math.min(1, Math.max(0, v.y / 2.2));   // dark, wet foot
 const STYLES = {
-  woods(g, r) {
+  // two old trees bent over the path until their crowns grew into each other
+  woods(B, r) {
     both(s => {
-      g.add(beam('#6b4a2d', 1.0, .62, [s * 3.35, -.1, 0], [s * 3.15, 6.4, 0], 8));
-      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; g.add(beam('#5d3f26', .34, .1, [s * 3.35, .7, 0], [s * 3.4 + Math.cos(a) * 1.35 * (Math.cos(a) * s < 0 ? .55 : 1), 0, Math.sin(a) * 1.4])); }
-      for (let i = 0; i < 7; i++) { const m = rock(i % 2 ? '#7fb84a' : '#5f9a3b', .9, .5, .8, s * 3.3 + (r() - .5) * .8 + s * .25, .8 + i * .75, (i % 2 ? 1 : -1) * .5); g.add(m); }
-      for (let i = 0; i < 7; i++) g.add(rock(['#4f8f3a', '#69ad45', '#8cc753'][i % 3], 2.2 + r(), 1.6 + r() * .6, 2 + r(), s * (4.1 + r() * 1.5), 7.7 + r() * 1.2, (r() - .5) * 1.2));
-      g.add(beam('#6b4a2d', .3, .16, [s * 3.2, 4.4, 0], [s * 2.1, 5.7, 0]));
-      faces(f => { g.add(cyl('#f2e3c6', .1, .13, .5, s * 4.1, .25, f * .9)); g.add(ball('#e2523d', .75, .5, .75, s * 4.1, .58, f * .9, 8)); g.add(cyl('#f2e3c6', .07, .1, .3, s * 4.6, .15, f * .6), ball('#e2523d', .5, .35, .5, s * 4.6, .36, f * .6, 8)); });
+      B.limb('bark', [V(s * 3.5, -.5, 0), V(s * 3.2, 1.4, .1 * s), V(s * 3.35, 3.8, -.15), V(s * 3.3, 6.2, .1), V(s * 2.2, 8.2, .15 * s), V(s * -.6, 9.1, .35 * s), V(s * -3.2, 8.7, .5 * s)], .62, .2, '#84766a', { seg: 14, flare: .55, shade: damp });
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + r(), k = 1.3 + r() * 1.1, ox = Math.cos(a) * k * (Math.cos(a) * s < 0 ? .5 : 1); B.limb('bark', [V(s * 3.45, .75, 0), V(s * 3.45 + ox * .5, .32, Math.sin(a) * k * .5), V(s * 3.45 + ox, -.2, Math.sin(a) * k)], .3, .08, '#6a5c4e', { seg: 7, n: 6 }); }
+      for (let i = 0; i < 7; i++) { const x = s * (3.3 - i * .75), y = 6.6 + Math.min(2.2, i * .7), d = r() * 2 - 1; B.limb('bark', [V(x, y, 0), V(x + s * (.7 + r()), y + 1 + r(), d), V(x + s * (1 + r() * 2), y + 1.8 + r() * 1.8, d * 2)], .16, .025, '#6e6257', { seg: 6, n: 7 }); }
+      B.limb('moss', [V(s * 3.5, -.5, 0), V(s * 3.2, 1.4, .1 * s), V(s * 3.35, 3.8, -.15), V(s * 3.3, 6.2, .1), V(s * 2.2, 8.2, .15 * s), V(s * -.6, 9.1, .35 * s)], .6, .27, '#565c3a', { seg: 18, flare: .5, rough: .42, ridge: .05, n: 40, shade: damp });   // the same trunk in moss: it shows where the bark lies lower
     });
-    for (let i = 0; i < 6; i++) g.add(rock(i % 2 ? '#5f9a3b' : '#8cc753', 1.4, .7, 2.1, -2.6 + i * 1.05, 7.75 + r() * .2, 0));
-    faces(f => both(s => { g.add(ball(glow('#ffe27a'), .28, .28, .28, s * 2.45, 4.9, f * .75, 6)); }));
+    return ['fern_a', E => both(s => { put(E, this_, 'fern_a', s * 4.4, 0, .9, 1.1); put(E, this_, 'fern_a', s * 4.1, 0, -1.1, .9); })];
   },
-  swamp(g, r) {
+  swamp(B, r) {
     both(s => {
-      for (let i = 0; i < 4; i++) { const a = i * 1.57 + .5, c = ['#4a5138', '#5a5f3f', '#3f4a36', '#66633f'][i], p = []; for (let k = 0; k <= 5; k++) { const h = k / 5, w = (1.15 - h * .85); p.push([s * 3.35 + Math.cos(a + h * 5) * w * .55 + s * (1 - h) * .3, h * 6.6 - .1, Math.sin(a + h * 5) * w * .8]); } for (let k = 0; k < 5; k++) g.add(beam(c, .36 - k * .03, .33 - k * .03, p[k], p[k + 1], 6)); }
-      faces(f => { for (let i = 0; i < 3; i++) { const x = s * (2.5 + i * .55), l = 1.2 + r() * 1.6; g.add(beam('#6f9a4e', .07, .04, [x + s * .3, 5.7, f * .5], [x + s * .35, 5.7 - l, f * .6], 4), ball('#86b85c', .28, .4, .2, x + s * .35, 5.7 - l, f * .6, 6)); } });
-      const L = cyl('#5fa85a', .8, .8, .08, s * 4.4, .06, 1.2, 9), L2 = cyl('#4c9150', .6, .6, .08, s * 4.7, .06, -.9, 9); g.add(L, L2, ball('#ff9fc6', .4, .35, .4, s * 4.4, .25, 1.2, 6));
-      faces(f => { for (let i = 0; i < 3; i++) g.add(cyl('#d7e6c8', .06, .08, .5 + i * .2, s * (3.9 + i * .3), .25 + i * .1, f * (.9 - i * .2)), cone(glow('#58f0c0', 1), .28, .34, s * (3.9 + i * .3), .6 + i * .2, f * (.9 - i * .2), 8)); });
-      g.add(beam('#5a5f3f', .3, .1, [s * 3, 6.6, 0], [s * 4.7, 8.3, .3]), beam('#4a5138', .22, .07, [s * 3.8, 7.4, .1], [s * 3.4, 8.7, -.3]), beam('#4a5138', .16, .06, [s * 4.2, 7.8, .1], [s * 5.2, 7.9, -.2]));
+      for (let i = 0; i < 4; i++) { const p = []; for (let k = 0; k <= 7; k++) { const h = k / 7, a = i * 1.57 + h * 4.6, w = .95 * (1 - h) ** 2 + .3; p.push(V(s * (3.3 - Math.max(0, h - .75) * 4) + Math.cos(a) * w * .6 + s * (1 - h) * .25, h * 8.8 - .5, Math.sin(a) * w)); } B.limb('bark', p, .34, .17, ['#5d5a48', '#6b6450', '#4e5040', '#625a48'][i], { seg: 9, shade: damp }); }
+      B.limb('bark', [V(s * 3, 7.6, 0), V(s * 1.4, 8.5, .1), V(s * -1.4, 8.6, -.1), V(s * -3.4, 8.2, .1)], .3, .14, '#5d5a48'); for (let i = 0; i < 4; i++) B.limb('bark', [V(s * 3.3, 7 + i * .4, 0), V(s * (4.2 + r()), 8 + r(), r() - .5), V(s * (4.6 + r() * 1.6), 8.6 + r() * 1.4, r() * 3 - 1.5)], .15, .025, '#55513f', { seg: 6 });
     });
-    // a sleepy frog on top of the sign
-    g.add(ball('#7cc65a', 1.3, .8, 1, 0, 7.85, 0), ball('#7cc65a', .45, .45, .45, -.35, 8.3, .1, 8), ball('#7cc65a', .45, .45, .45, .35, 8.3, .1, 8));
-    faces(f => both(s => { g.add(ball('#fffbe0', .3, .3, .14, s * .35, 8.33, f * .25 + .05, 8), ball('#1b2416', .15, .2, .1, s * .35, 8.33, f * .33 + .05, 6)); }));
+    for (const [x, y, z, k] of [[-3.4, 7.9, .3, 1.1], [-1.9, 8.5, -.2, .8], [2.2, 8.5, .25, .8], [3.6, 7.9, -.2, 1.2], [4.5, 8.3, .3, 1], [-4.6, 8.3, .3, 1]]) for (let i = 0; i < 7; i++) { const a = r() * .5 - .25, b = r() * .3 - .15, l = k * (.7 + r() * 1.5); B.limb('moss', [V(x + a, y, z + b), V(x + a * 1.3, y - l * .5, z + b * 1.4), V(x + a * .9 + r() * .1, y - l, z + b)], .06, .008, '#5c6248', { seg: 5, rough: .8, n: 7 }); }
+    return [() => {}];
   },
-  pines(g, r) {
-    both(s => {
-      const tree = (x, z, h, w) => { g.add(cyl('#5b3d28', .22 * w, .36 * w, h * .4, x, h * .2, z)); for (let i = 0; i < 5; i++) { const c = cone(['#1f5560', '#27666b', '#2d7470', '#378476', '#469680'][i], w * (1.35 - i * .22), h * .3, x, h * (.3 + i * .16), z, 8); c.rotation.y = i; g.add(c); } };
-      g.add(beam('#6a4630', .5, .42, [s * 3.1, -.1, 0], [s * 3.1, 6.6, 0], 8)); tree(s * 4.7, 0, 10.5, 1.15); tree(s * 5.6, 1, 6.2, .8); tree(s * 5.3, -1.2, 7.2, .85);
-      faces(f => { g.add(ball(glow('#79c4ff'), .4, .55, .4, s * 2.95, 4.5, f * .75, 8), box('#2b3440', .5, .12, .5, s * 2.95, 4.85, f * .75), box('#2b3440', .5, .12, .5, s * 2.95, 4.15, f * .75)); for (let i = 0; i < 3; i++) g.add(ball('#8a5a38', .3, .45, .3, s * (3.7 + i * .5), .2, f * (1.2 + (i % 2) * .4), 6)); });
-      g.add(beam('#6a4630', .2, .2, [s * 3.1, 4.6, 0], [s * 2, 5.8, 0]));
-    });
-    g.add(beam('#7a5236', .42, .42, [-4, 7.75, 0], [4, 7.75, 0], 8));
-    // an owl
-    g.add(ball('#8d6a4c', 1, 1.25, .9, 0, 8.65, 0), cone('#8d6a4c', .16, .4, -.3, 9.3, 0, 4), cone('#8d6a4c', .16, .4, .3, 9.3, 0, 4));
-    faces(f => { both(s => g.add(ball('#fff3cf', .46, .46, .2, s * .22, 8.9, f * .38, 8), ball('#20160f', .2, .22, .1, s * .22, 8.9, f * .48, 6))); g.add(cone('#ffb13d', .1, .22, 0, 8.7, f * .5, 4)); });
+  // peeled logs, notched and tied
+  pines(B, r) {
+    both(s => { B.limb('bark', [V(s * 3.05, -.5, 0), V(s * 3, 4, .05), V(s * 3.08, 9, 0)], .52, .4, '#8a7565', { seg: 14, rough: .1, ridge: .03, shade: damp }); B.limb('bark', [V(s * 2.9, 6.7, 0), V(s * 1.6, 8.25, 0)], .2, .18, '#7a6758', { seg: 8, rough: .1 }); B.limb('bark', [V(s * 5.2, -.4, 0), V(s * 3.2, 5.6, 0)], .27, .2, '#7a6758', { seg: 9, rough: .12, shade: damp });
+      for (let i = 0; i < 4; i++) B.limb('sack', Array.from({ length: 9 }, (_, k) => V(s * 3.05 + Math.cos(k / 8 * 6.283) * .52, 8.05 + i * .13 + k * .012, Math.sin(k / 8 * 6.283) * .52)), .06, .06, '#8d7a5c', { seg: 5, n: 14 }); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; B.lump('stone', s * 3.1 + Math.cos(a) * .8, .08 + r() * .12, Math.sin(a) * .8, .6 + r() * .4, .45 + r() * .3, .6 + r() * .3, '#7d7a74'); } });
+    B.limb('bark', [V(-4.7, 8.35, 0), V(0, 8.25, .03), V(4.6, 8.45, 0)], .4, .34, '#8a7565', { seg: 12, rough: .1, ridge: .03 }); return [() => {}];
   },
-  frost(g, r) {
-    both(s => {
-      let y = 0; for (let i = 0; i < 6; i++) { const h = 1.12, w = 1.25 - i * .03, b = box(['#9fdcf5', '#b9ebff', '#86cdee'][i % 3], w, h - .05, 1.3, s * 3.2, y + h / 2, 0); b.rotation.y = (r() - .5) * .16; g.add(b); y += h; }
-      for (let i = 0; i < 6; i++) { const a = r() * 6.28, h = 1.2 + r() * 1.8, c = cone(i % 2 ? '#d6f6ff' : '#7cc9f0', .32, h, s * (4.2 + r() * .7), h / 2 - .1, (r() - .5) * 2.2, 5); c.rotation.z = -s * r() * .35; g.add(c); }
-      g.add(ball('#ffffff', 2.6, .9, 2.8, s * 4, .1, 0, 8), ball('#ffffff', 1.9, .8, 1.9, s * 3.3, 6.95, 0, 8));
-      faces(f => { for (let i = 0; i < 3; i++) { const h = .5 + r() * .7, c = cone('#d9f7ff', .13, h, s * (2.35 - i * .4), 5.65 - h / 2, f * .55, 5); c.rotation.x = Math.PI; g.add(c); } g.add(rock(glow('#8fe6ff', .9), .5, .8, .5, s * 3.2, 3.4, f * .7)); });
-    });
-    for (let i = 0; i < 7; i++) g.add(ball(i % 2 ? '#f4fbff' : '#ffffff', 1.7, .8 + (i % 3) * .2, 2.4, -3.3 + i * 1.1, 7.6, 0, 8));
-    for (let i = 0; i < 5; i++) { const h = [1, 1.6, 2.2, 1.5, 1.1][i], c = cone(i % 2 ? '#bff0ff' : '#8ad6f5', .36, h, -1.5 + i * .75, 7.9 + h / 2, 0, 5); c.rotation.z = (2 - i) * .18; g.add(c); }
-  },
-  fields(g, r) {
-    const pumpkin = (x, y, z, s, f) => { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; g.add(ball(i % 2 ? '#f08a2c' : '#e2761f', .62 * s, .85 * s, .62 * s, x + Math.cos(a) * .24 * s, y + .4 * s, z + Math.sin(a) * .24 * s, 7)); } g.add(cyl('#5d7a34', .05 * s, .09 * s, .3 * s, x, y + .92 * s, z, 5)); if (f) { const e = glow('#ffd84a'); both(k => { const c = cone(e, .12 * s, .2 * s, x + k * .17 * s, y + .52 * s, z + f * .52 * s, 3); c.rotation.y = f > 0 ? 0 : Math.PI; g.add(c); }); g.add(box(e, .42 * s, .1 * s, .08, x, y + .26 * s, z + f * .53 * s)); } };
-    both(s => {
-      g.add(box('#8a5c34', .8, 7, .8, s * 3.05, 3.4, 0), box('#74491f', .95, .4, .95, s * 3.05, .2, 0));
-      for (let i = 0; i < 7; i++) { const x = s * (3.8 + r() * 1.1), z = (r() - .5) * 2, h = 3.6 + r() * 2; g.add(beam('#8fae3f', .09, .05, [x, 0, z], [x + s * .2, h, z], 5)); for (let k = 0; k < 4; k++) { const l = cone(k % 2 ? '#a6c24a' : '#7f9c36', .13, 1.5, x + (k % 2 ? .4 : -.4), h * (.3 + k * .18), z, 4); l.rotation.z = (k % 2 ? -1 : 1) * .95; g.add(l); } g.add(ball('#ffd24a', .26, .7, .26, x + s * .2, h * .72, z + .15, 6), cone('#e8c25a', .12, .7, x + s * .2, h + .2, z, 5)); }
-      faces(f => { pumpkin(s * 4.1, 0, f * 1.5, 1.15, f); pumpkin(s * 5.1, 0, f * 1.2, .7, 0); g.add(beam('#8a5c34', .16, .16, [s * 3.05, 4.4, f * .2], [s * 1.95, 5.6, f * .2], 5)); });
-      pumpkin(s * 3.05, 7.6, 0, 1.1, 1);
-      g.add(torus('#c9a45a', .6, .1, s * 3.05, 3, .1));
-    });
-    for (let i = 0; i < 12; i++) { const w = cone(i % 2 ? '#e8c25a' : '#d4a53f', .14, 1.1, -2 + i * .36, 7.95, 0, 5); w.rotation.z = (5.5 - i) * .09; g.add(w); }
-    // a crow
-    g.add(ball('#2c2f45', .6, .55, .9, 0, 8.55, 0, 8), ball('#2c2f45', .45, .45, .45, 0, 8.95, .3, 8), cone('#ffb13d', .08, .35, 0, 8.93, .62, 4).rotateX(1.57), ball('#ffffff', .12, .14, .12, -.17, 9.02, .45, 6), ball('#ffffff', .12, .14, .12, .17, 9.02, .45, 6));
-  },
-  lodge(g) {
-    both(s => {
-      g.add(beam('#a06a3c', .5, .5, [s * 3.05, -.1, 0], [s * 3.05, 7.4, 0], 9), cyl('#d9ab72', .44, .44, .1, s * 3.05, 7.42, 0, 9)); for (let i = 0; i < 3; i++) g.add(torus('#7d4f2b', .5, .07, s * 3.05, 1.2 + i * 2, 0).rotateX(1.57));
-      faces(f => { g.add(box('#33291f', .1, .1, .9, s * 3.05, 4.9, f * .75), box('#33291f', .55, .12, .55, s * 3.05, 4.5, f * 1.05), ball(glow('#ffc04d', 1.8), .42, .6, .42, s * 3.05, 4.15, f * 1.05, 8), box('#33291f', .55, .12, .55, s * 3.05, 3.8, f * 1.05)); for (let i = 0; i < 3; i++) g.add(rock('#9a9a94', .8, .55, .8, s * (3.7 + (i % 2) * .5), .2, f * (i * .5))); });
-      const p = box('#7a3b2a', 4.9, .28, 2.2, s * 2.15, 8.35, 0); p.rotation.z = -s * .42; g.add(p); g.add(beam('#a06a3c', .22, .22, [s * 3.05, 4.4, 0], [s * 2, 5.6, 0], 6));
-    });
-    g.add(beam('#a06a3c', .3, .3, [0, 7.4, 0], [0, 9.1, 0], 7));
-  },
+  frost(B, r) { frame(B, r, '#7c7a77'); both(s => { B.lump('snow', s * 3.2, -.12, 0, 3, 1.1, 2.4, '#cfd8e2', { rough: .3, det: 4 }); B.lump('snow', s * 3, 9.04, 0, 1.1, .4, 1.05, '#dfe6ee', { rough: .2 }); }); for (let i = 0; i < 9; i++) B.lump('snow', -3.8 + i * .95, 8.66, (r() - .5) * .1, 1.5, .3 + r() * .22, .82, '#dfe6ee', { rough: .22 }); return ['icicles', E => { for (const x of [-2.6, .2, 2.7]) for (const z of [.3, -.3]) put(E, this_, 'icicles', x, 7.96, z, .8 + Math.abs(x) * .06); }]; },
+  fields(B, r) { frame(B, r, '#746a5e'); both(s => { for (let i = 0; i < 5; i++) B.board('wood', V(s * 3.4, .9 + i * .03 + (i % 3) * .75, .1), V(s * (5.4 + r() * .9), .7 + (i % 3) * .72 + r() * .3, .12 + r() * .1), .1, .32, '#7e7466', { side: V(0, 0, 1) }); });
+    return ['corn_a', 'corn_b', 'grass_b', E => both(s => { put(E, this_, 'corn_a', s * 5, 0, -.9, 1, s); put(E, this_, 'corn_b', s * 5.9, 0, .8, 1, s * 2); put(E, this_, 'corn_a', s * 7, 0, -.3, 1.05, s * 3); put(E, this_, 'grass_b', s * 4, 0, .9, .7); })]; },
+  lodge(B, r) { frame(B, r, '#6c5c4c'); both(s => { for (let i = 0; i < 12; i++) { const a = i / 6 * 6.28 + (i > 5 ? .5 : 0); B.lump('stone', s * 3.1 + Math.cos(a) * .62, .2 + (i > 5 ? .5 : 0), Math.sin(a) * .62, .6 + r() * .35, .5 + r() * .2, .6 + r() * .3, ['#77756f', '#66655f', '#837d72'][i % 3], { rough: .6 }); } B.board('wood', V(s * 3, 5.1, .4), V(s * 3, 5.05, 1.5), .14, .16, '#6d5d4c'); }); return ['lantern_old', E => both(s => { put(E, this_, 'lantern_old', s * 3, 4.0, 1.35, 1); warmGlass(this_.children.at(-1)); })]; },
 };
-const PLANK = { woods: ['#8a5f36', '#6d4826'], swamp: ['#6c6a44', '#4d5034'], pines: ['#7a5236', '#5c3c27'], frost: ['#5b9cc4', '#3f7ba6'], fields: ['#a8743f', '#85562a'], lodge: ['#b07a45', '#8a5a2e'] };
+// squared old barn timber: two posts, lintel, braces, iron straps
+function frame(B, r, tint) { both(s => { B.board('wood', V(s * 3.08, -.6, 0), V(s * 3 + (r() - .5) * .16, 9, (r() - .5) * .14), .92, .86, tint, { wear: .06, shade: damp }); B.board('wood', V(s * 2.75, 6.6, 0), V(s * 1.45, 8.05, 0), .3, .3, tint); B.board('metal', V(s * 2.56, 8.3, .45), V(s * 3.44, 8.3, .45), .3, .05, '#5c4c40', { side: V(0, 1, 0), wear: .01 }); B.board('metal', V(s * 2.56, 8.3, -.45), V(s * 3.44, 8.3, -.45), .3, .05, '#5c4c40', { side: V(0, 1, 0), wear: .01 }); }); B.board('wood', V(-4.6, 8.32, 0), V(4.5, 8.24, 0), .7, .74, tint, { side: V(0, 1, 0), wear: .07 }); }
+// the panes of the scanned lantern are white: this makes them look like old amber glass
+export const warmGlass = o => { o?.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color?.set('#a8693a'); } }); return o; };
+let this_ = null; const put = (E, parent, n, x, y, z, s = 1, ry = 0) => { if (!E.env[n]) return; const o = E.prop(n); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); };
 
-export function buildArch({ label = '', color = '#ffffff', style = 'lodge' } = {}) {
-  const out = new THREE.Group(), g = new THREE.Group(), P = PLANK[style] || PLANK.lodge;
-  (STYLES[style] || STYLES.lodge)(g, rng(style.length * 31 + style.charCodeAt(0)));
-  // sign board: two thick planks with a darker rim
-  g.add(box(P[1], 8.3, 2.0, 1.8, 0, 6.55, 0), box(P[0], 8, .86, 1.98, 0, 6.99, 0), box(P[0], 8, .86, 1.98, 0, 6.1, 0));
-  for (const x of [-3.75, 3.75]) for (const y of [6.1, 7]) g.add(ball('#2e2219', .16, .16, 2.1, x, y, 0, 6));
-  out.add(bake(g));
-  const tex = canvasTex(1024, 232, (c, w, h) => fitText(c, label, w / 2, h / 2 + 4, w - 70, 190, '#fff6dd', '#24160c', .1));
-  const cur = curtain(color); out.add(twoSided(tex, 7.7, 1.75, 6.55, 1.03), cur);
-  const u = cur.material.uniforms.t; u.value = label.length * 3;
-  return { group: out, update(dt) { u.value += dt; } };
+export function buildArch(E, { label = '', style = 'lodge' } = {}) {
+  const group = new THREE.Group(), S = STYLES[style] || STYLES.lodge, r = rng(style.length * 31 + style.charCodeAt(0)), B = new Build(E, 11 + style.length), rest = S(B, r); B.done(group);
+  const names = rest.filter(n => typeof n === 'string'), after = rest.at(-1); let gone = false; E.loadEnv(names).then(() => { if (gone) return; this_ = group; after(E); }).catch(() => {});
+  // the sign hangs on two chains and moves a little
+  const sign = new THREE.Group(), SB = new Build(E, 5), T = signTex(label, style === 'frost'), top = { woods: 8.75, swamp: 8.5 }[style] || 8.0; sign.position.y = top;
+  const y = 6.62 - top, w = 5.1, h = 2; for (let i = 0; i < 3; i++) SB.board('wood', V(-w / 2 - .06 - r() * .1, y + (i - 1) * h / 3, 0), V(w / 2 + .06 + r() * .1, y + (i - 1) * h / 3 + (r() - .5) * .03, 0), h / 3 - .02, .2, '#5d5044', { side: V(0, 1, 0), wear: .02 });
+  both(s => { for (let k = 0, n = Math.ceil((-y - h / 2) / .2); k <= n; k++) { const g = new THREE.TorusGeometry(.085, .026, 5, 8); g.scale(.75, 1.35, 1); if (k % 2) g.rotateY(Math.PI / 2); g.translate(s * 1.9, -k * .19 + .05, 0); SB.add('metal', g, '#4a4038'); } }); SB.done(sign);
+  const fm = new THREE.MeshStandardMaterial({ map: T.map, emissiveMap: T.glow, emissive: '#ffffff', emissiveIntensity: .22, roughness: .92 }), fg = new THREE.PlaneGeometry(w, h); for (const s of [1, -1]) { const m = new THREE.Mesh(fg, fm); m.position.set(0, y, s * .125); m.rotation.y = s > 0 ? 0 : Math.PI; m.receiveShadow = true; sign.add(m); } group.add(sign);
+  const fog = fogSheets(E); group.add(fog.mesh); let c = label.length;
+  return { group, update(dt) { c += dt; fog.update(dt); sign.rotation.x = Math.sin(c * .9) * .025 + Math.sin(c * 2.3) * .008; sign.rotation.z = Math.sin(c * .6) * .006; }, dispose() { gone = true; T.map.dispose(); T.glow.dispose(); fm.dispose(); } };
 }

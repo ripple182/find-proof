@@ -5,3 +5,4 @@ shots/
 preview.html
 tmp-*.html
 .claude/
+__pycache__/

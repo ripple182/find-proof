@@ -3,20 +3,20 @@ export const ZONE_R = 80;            // every zone is a flat disc with this radi
 export const EYE = 2.6;              // eye height. A person is about 3 units tall.
 export const ALIVE = 18;             // anomalies out at the same time in a zone
 export const ZONES = [
-  { id: 'woods', name: 'Whispering Woods', color: '#7fc25b', tip: 'Something is humming behind the oaks.' },
-  { id: 'swamp', name: 'Misty Swamp', color: '#5fc9a8', tip: 'The mist has eyes. Friendly ones.' },
-  { id: 'pines', name: 'Deep Pine Woods', color: '#4f9bd9', tip: 'The trees here moved since yesterday.' },
-  { id: 'frost', name: 'Frosty Pines', color: '#a9e4ff', tip: 'Those are not normal snowmen.' },
-  { id: 'fields', name: 'Hollow Fields', color: '#ffb547', tip: 'Nobody has farmed here for years.' },
+  { id: 'woods', name: 'Whispering Woods', color: '#a9b98a', tip: 'The oaks are listening.' },
+  { id: 'swamp', name: 'Misty Swamp', color: '#8fb3a2', tip: 'Something moves under the water.' },
+  { id: 'pines', name: 'Deep Pine Woods', color: '#a3b4c6', tip: 'Not every trunk here is a tree.' },
+  { id: 'frost', name: 'Frosty Pines', color: '#c9dbe6', tip: 'The tracks stop, but nobody came back.' },
+  { id: 'fields', name: 'Hollow Fields', color: '#cda46a', tip: 'Nobody has farmed here for years.' },
 ];
 export const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
 export const RARITIES = ['common', 'rare', 'epic', 'legendary', 'secret'];
 export const RARITY = {
-  common: { name: 'Common', color: '#b9e07a', pay: 20, weight: 60 },
-  rare: { name: 'Rare', color: '#5cc3ff', pay: 50, weight: 26 },
-  epic: { name: 'Epic', color: '#c98bff', pay: 140, weight: 10 },
-  legendary: { name: 'Legendary', color: '#ffc531', pay: 400, weight: 3.2 },
-  secret: { name: 'Secret', color: '#ff5470', pay: 1500, weight: .9 },
+  common: { name: 'Common', color: '#a9b98a', pay: 20, weight: 60 },
+  rare: { name: 'Rare', color: '#7fa9c4', pay: 50, weight: 26 },
+  epic: { name: 'Epic', color: '#a58bc4', pay: 140, weight: 10 },
+  legendary: { name: 'Legendary', color: '#d6a63e', pay: 400, weight: 3.2 },
+  secret: { name: 'Secret', color: '#c4483f', pay: 1500, weight: .9 },
 };
 export const STAR_PAY = [0, 1, 1.5, 2];   // by star count: 1 to 3
 // Upgrades sold by Ranger Bob. levels[i] = {name, cost, v} ; v is the value the game uses.

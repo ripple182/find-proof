@@ -1,13 +1,13 @@
 {
   "name": "Find Proof",
   "short_name": "Find Proof",
-  "description": "Walk into the woods with a lantern and a camera, photograph strange anomalies, and sell the proof to Ranger Bob.",
+  "description": "Walk into the woods with a lantern and a camera, photograph what hides there, and sell the proof to Ranger Bob.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#16241f",
-  "theme_color": "#16241f",
+  "background_color": "#060807",
+  "theme_color": "#060807",
   "icons": [
     {
       "src": "icons/icon-192.png",
