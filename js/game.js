@@ -232,7 +232,7 @@ function arrows() {
   if (G.active.owl > 0) for (const b of place.beings) if (!b.taken) mark(b.x, b.a.height * .6, b.z, RARITY[b.a.rarity].color);
 }
 function mark(px, py, pz, color, home) {
-  v.set(px, py, pz).project(cam); let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -1; const m = Math.abs(x) || .01; if (m < 1) x = x / m; } S.arrows.push({ x: clamp(x * .5 + .5, .03, .97), y: clamp(.5 - y * .5, home ? .16 : .08, .92), color, home });
+  v.set(px, py, pz).project(cam); let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -1; const m = Math.abs(x) || .01; if (m < 1) x = x / m; } S.arrows.push({ x: clamp(x * .5 + .5, .03, .97), y: clamp(.5 - y * .5, home ? .16 : .08, home ? .74 : .92), color, home });
 }
 
 // ---------- input ----------
