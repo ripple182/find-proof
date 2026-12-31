@@ -72,8 +72,8 @@
   "kind": "monster",
   "move": "wander",
   "speed": 0.6,
-  "height": 1.0,
-  "wide": 0.47,
+  "height": 0.97,
+  "wide": 0.67,
   "blurb": "It keeps low in the drift and lifts only its face."
  },
  {
@@ -260,7 +260,7 @@
   "move": "shy",
   "speed": 0.7,
   "height": 4.75,
-  "wide": 2.31,
+  "wide": 2.32,
   "blurb": "Its antlers grow a little each night the frost holds."
  },
  {
@@ -304,7 +304,7 @@
   "move": "wander",
   "speed": 0.3,
   "height": 5.53,
-  "wide": 2.95,
+  "wide": 2.83,
   "blurb": "It has stood here longer than the forest. Leave quietly."
  },
  {
@@ -325,7 +325,7 @@
   "kind": "thing",
   "move": "wander",
   "speed": 0.45,
-  "height": 3.34,
+  "height": 3.33,
   "wide": 2.18,
   "blurb": "Three men signed the log. Four are walking on the rope."
  }

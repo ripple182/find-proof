@@ -120,7 +120,7 @@ def rotten_pumpkin():
     q.ell((.02, -.52, .43), (.035, .2, .05), 's0', carve=True, mat='black', k=.02)
     P = [V(-.30, -.47, .33), V(-.18, -.52, .24), V(-.05, -.54, .235), V(.10, -.54, .19), V(.24, -.50, .21), V(.33, -.44, .30)]; q.chain(P, [.03, .05, .055, .06, .05, .025], 's0', carve=True, mat='black', k=.02)
     for x, z, h in ((-.13, .30, -.07), (.03, .16, .07), (.16, .25, -.06)): q.cap((x, -.50, z), (x + .01, -.505, z + h), .030, .014, 's0', tint=(.42, .25, .12), k=.012)
-    q.chain([(-.02, .20, .50), (.02, .16, .82), (.15, -.03, 1.0), (.26, -.02, 1.02)], [.075, .042, .035, .045], 's1', mat='wood', tint=(.42, .38, .24), d=('twist', .014, 12), k=.05); c.eye((.0, .0, .30), .055, 's0', (1., .36, .08))
+    c.eye((.0, .0, .30), .055, 's0', (1., .36, .08))
     v = c.part('vine', 'wood', .016, .35, k=.02); roots(c, v, 6, .7, 1.0, .026, z=.10, mat='wood', tint=(.36, .34, .20), d=('twist', .006, 14)); q.ell((0, 0, -.04), (.62, .58, .09), 'root', mat='mud', tint=(.36, .28, .20), d=('lump', .05, 6))
     c.cards('card_leaf', scatter(c, .85, 20, .06), (0, -.2, .45), (.26, .30), 'root', (.42, .38, .22), .8, 2, .9); c.fur('card_moss', ['s0'], 22, (.08, .10), where=lambda p: p[:, 2] < .5, tint=(.45, .46, .36), droop=1., lift=.2); return c.finish()
 
@@ -178,7 +178,7 @@ def locust():
 
 # ---------- rare ----------
 def the_harvester():
-    c = Creature('fields-the-harvester', 3.9, 7000, seed=33, near='lean'); J = biped(c, 3.45, arm=1.34, hunch=22, spread=11, elbow=14, shoulder=1.05, neck=1.1, asym=.06); u = J['u']; q = coat(c, J, 'sack', (.36, .31, .25), hem=.22, w=1.0, flare=1.15, folds=7, depth=.17, ragged=.11, sleeve=.95); hood(q, J, (.42, .36, .28), 1.12, point=1.7); trousers(c, q, J, (.2, .18, .16), .6)
+    c = Creature('fields-the-harvester', 3.9, 7000, seed=33, near='lean'); J = biped(c, 3.45, arm=1.34, hunch=22, spread=11, elbow=14, shoulder=1.05, neck=1.1, asym=.06); u = J['u']; q = coat(c, J, 'sack', (.36, .31, .25), hem=.22, w=1.0, flare=1.15, folds=7, depth=.17, ragged=.11, sleeve=.95); hood(q, J, (.42, .36, .28), 1.12, point=.35); trousers(c, q, J, (.2, .18, .16), .6)
     m = c.part('hooks', 'metal', .015, .32, k=.01); R = (.40, .27, .20)
     for s, x in (('L', 1), ('R', -1)):
         w = J['hand.' + s]; q.cap(lerp(J['fore.' + s], w, .85), w + V(0, 0, -.10), .055, .05, 'hand.' + s, mat='leather', tint=(.20, .16, .13)); 

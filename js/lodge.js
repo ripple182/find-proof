@@ -135,6 +135,6 @@ export default {
     const bob = E.creature('ranger-bob'); if (bob) { bob.group.position.set(0, .22, -18.5); bob.group.scale.setScalar(1.12); out.add(bob.group); } let hi = 0, lz = -14.2;
     return { group: out, circles, colliders: circles, boxes, arches: ARCHES.map(a => ({ ...a })), bob: { x: 0, z: -19.3 }, book: { x: BX, z: BZ }, spawn: { x: 0, z: -9.6, yaw: 0 }, radius: 45, wave() { hi = 3.5; },
       update(dt, t, cam) { fm.uniforms.t.value = t; const fl = Math.sin(t * 11) * .05 + Math.sin(t * 17.3) * .035 + Math.sin(t * 5.1) * .05; fireL.intensity = 40 * (1 + fl * 1.6); campL.intensity = 30 * (1 - fl * 1.6); fireL.position.x = FX + Math.sin(t * 7) * .06; const inside = !cam || cam.z < -5; lz += ((inside ? -14.2 : -3.6) - lz) * (1 - Math.exp(-3 * dt)); lampL.position.set(0, 4.5, lz); lampL.intensity = 40 * (1 + fl * .25);
-        hi = Math.max(0, hi - dt); bob?.update(dt, t, { moving: false, near: hi > 0 || (cam && Math.hypot(cam.x, cam.z + 19.3) < 5.5) ? 1 : 0 }); } };
+        hi = Math.max(0, hi - dt); bob?.update(dt, t, { moving: false, near: 0 }); } };
   },
 };
