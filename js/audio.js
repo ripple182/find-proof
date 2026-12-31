@@ -54,6 +54,8 @@ const STEP = {
   swamp(t, v) { noise(t, { f: 340 * v, f2: 150, dur: 0.17, vol: 0.32, a: 0.02 }); noise(t + 0.13, { type: 'bandpass', f: 520, f2: 1500 * v, q: 4, dur: 0.12, vol: 0.13, a: 0.05 }); tone(t + 0.17, { f: 130 * v, f2: 290 * v, dur: 0.07, vol: 0.09, a: 0.02 }); },
   pines(t, v) { noise(t, { f: 210 * v, dur: 0.11, vol: 0.26 }); grains(t, 5, 0.14, { f: 1700, vol: 0.17 }); },
   frost(t, v) { noise(t, { type: 'bandpass', f: 1500 * v, f2: 800, q: 1.2, dur: 0.19, vol: 0.16, a: 0.035 }); grains(t, 11, 0.2, { f: 3600, vol: 0.15 }); tone(t + 0.03, { type: 'sawtooth', f: 240 * v, f2: 330 * v, dur: 0.13, vol: 0.02, a: 0.05, lp: 1300, q: 6 }); },
+  carnival(t, v) { noise(t, { f: 300 * v, f2: 170, dur: .12, vol: .3, a: .01 }); grains(t, 7, .17, { f: 3600, q: 2, vol: .2 }); if (Math.random() < .1) wood(t + .04, .6, .05); },   // mud and wet straw
+  factory(t, v) { tone(t, { type: 'triangle', f: 150 * v, f2: 80, dur: .06, vol: .16 }); noise(t, { type: 'bandpass', f: 1100 * v, q: 1, dur: .045, vol: .26 }); grains(t + .01, 5, .1, { f: 2500, q: 2, vol: .2 }); if (Math.random() < .12) noise(t + .03, { f: 500, f2: 180, dur: .16, vol: .2, a: .02 }); },   // grit on concrete, now and then a puddle
   fields(t, v) { noise(t, { f: 300 * v, dur: 0.07, vol: 0.3 }); grains(t, 10, 0.2, { f: 4300, q: 2.4, vol: 0.34 }); noise(t + 0.05, { type: 'bandpass', f: 3000, f2: 5200, q: 0.8, dur: 0.18, vol: 0.09, a: 0.07 }); },
 };
 const RANK = { common: 0, rare: 1, epic: 2, legendary: 3, secret: 4 };
@@ -118,6 +120,11 @@ function duck(t, to, dur) {
 
 // ---------------------------------------------------------------- far away sounds, mixed under the drone
 const AMB = {
+  organ(t, out) { const n = [0, 4, 7, 4, 1, 4, 7, 4, 0], f = 262 * rnd(.8, .92), k = 2 + Math.floor(Math.random() * 5); let s = t; for (let i = 0; i < 5; i++) { const q = f * 2 ** (n[(i + k) % 9] / 12) * (1 - i * .006), d = .34 + i * .05; for (const [m, v] of [[1, .032], [2.01, .012], [3.02, .005]]) tone(s, { type: 'triangle', f: q * m, f2: q * m * .985, dur: d * 1.25, vol: v, a: .05, lp: 1100, vib: 9, vibF: 5.5, out }); s += d; } },   // the ride organ, far off, running down
+  bells(t, out) { for (let i = 0; i < 4; i++) { const f = rnd(2300, 2900); tone(t + i * rnd(.11, .2), { f, dur: .28, vol: .012, out }); tone(t + i * .15, { f: f * 1.52, dur: .16, vol: .006, out }); } },   // a costume with bells
+  clank(t, out) { const f = rnd(190, 260); for (const [e, v] of [[0, .09], [.55, .035], [1.1, .014]]) for (const [m, k] of [[1, 1], [2.76, .5], [5.4, .22]]) tone(t + e, { f: f * m, f2: f * m * .99, dur: .9 / m ** .4, vol: v * k, lp: 1500, out }); noise(t, { type: 'bandpass', f: 900, q: 2, dur: .05, vol: .12, out }); },   // iron on iron in an empty hall
+  hum(t, out) { for (const [m, v] of [[1, .05], [2, .03], [3.01, .012]]) tone(t, { type: 'sawtooth', f: 50 * m, dur: 3.4, vol: v, a: 1.1, lp: 420, out }); },   // a transformer that should be off
+  geiger(t, out) { let s = t; const n = 6 + Math.floor(Math.random() * 16); for (let i = 0; i < n; i++) { noise(s, { type: 'bandpass', f: 2600, q: 3, dur: .012, vol: rnd(.05, .11), out }); s += -Math.log(1 - Math.random()) * .14; } },
   fire(t, out) { grains(t, 7, 1.2, { f: 2200, vol: 0.13 }, out); },
   gust(t, out) { noise(t, { type: 'bandpass', f: 240, f2: 620, q: 2.2, dur: 4.6, vol: 0.32, a: 2.2, out }); },
   creak(t, out) { wood(t, rnd(0.7, 1.7), rnd(0.05, 0.1), out); if (Math.random() < 0.4) wood(t + 1.9, 0.5, 0.05, out); },
@@ -147,6 +154,8 @@ const SONGS = {
   swamp: { root: 36, rub: 1.02, bpm: 40, notes: [12, 13, 17, 18, 24], voice: 'hollow', nv: 0.075, rest: 0.6, drone: 0.075, pulse: 0.16, wind: [210, 0.17, 15], amb: [['frog', 0.17], ['bubble', 0.22], ['drip', 0.3], ['breath', 0.09], ['bellow', 0.05]] },
   pines: { root: 33, rub: 6.03, bpm: 40, notes: [24, 25, 30, 31, 36], voice: 'hollow', nv: 0.06, rest: 0.65, drone: 0.09, pulse: 0.26, wind: [400, 0.22, 9], amb: [['gust', 0.22], ['creak', 0.2], ['knock', 0.08], ['bellow', 0.05], ['breath', 0.07]] },
   frost: { root: 40, rub: 1.03, bpm: 38, notes: [24, 31, 32, 37, 43], voice: 'glass', nv: 0.03, rest: 0.55, drone: 0.06, pulse: 0.14, wind: [720, 0.19, 8], amb: [['gust', 0.3], ['ice', 0.08], ['howl', 0.06], ['creak', 0.06], ['whisper', 0.05]] },
+  carnival: { root: 38, rub: 6.02, bpm: 50, notes: [12, 15, 18, 19, 24], voice: 'glass', nv: .034, rest: .45, drone: .065, pulse: .16, wind: [380, .16, 12], amb: [['organ', .11], ['creak', .24], ['bells', .07], ['gust', .12], ['whisper', .05], ['rustle', .08]] },
+  factory: { root: 31, rub: 1.02, bpm: 36, notes: [12, 13, 18, 24, 25], voice: 'hollow', nv: .06, rest: .65, drone: .1, pulse: .24, wind: [180, .2, 16], amb: [['drip', .28], ['clank', .12], ['hum', .16], ['geiger', .17], ['breath', .06], ['bellow', .04]] },
   fields: { root: 37, rub: 6, bpm: 44, notes: [12, 18, 19, 20, 24], voice: 'string', nv: 0.18, rest: 0.55, drone: 0.07, pulse: 0.2, wind: [560, 0.18, 10], amb: [['crow', 0.08], ['rustle', 0.2], ['creak', 0.17], ['gust', 0.12], ['fox', 0.04], ['breath', 0.05]] },
 };
 const VOICE = {

@@ -4,14 +4,14 @@ E.renderer, E.scene, E.cam (PerspectiveCamera: you move it), E.tier, E.setTier(n
 await E.ready                            shared photo materials are loaded (call before the first frame)
 E.setLook(look)                          { sky:'#hex' | ['#top','#horizon'], fog:['#hex', density .012-.05], moon:['#hex', intensity .3-1.5, [x,y,z]], ambient:['#sky','#ground', .2-1],
                                            mist:['#hex', amount 0-1], stars:0-1, exposure:1, snow|rain|motes: 0-1, ground:{...see E.ground} }
-E.ground(g)  -> mesh                     g = { textures:[main, second, path], scale:.26, sat:.6, tint:'#fff', bumps:1, radius:95, paths:[[x1,z1,x2,z2,halfWidth],...], flat:[[x,z,r],...] }  (it replaces the old ground)
+E.ground(g)  -> mesh                     g = { textures:[main, second, path], scale:.26, sat:.6, tint:'#fff', bumps:1, rough:1 (above 1 = drier), radius:95, paths:[[x1,z1,x2,z2,halfWidth],...], flat:[[x,z,r],...] }  (it replaces the old ground)
                                            texture ids = files in assets/ground (python art/mats.py ground <polyhaven id> adds one). Not called by setLook: call it yourself and add nothing to the scene.
 E.height(x, z) -> y                      terrain height (-.6..1.2, 0 on paths and in flat circles); 0 without ground
 await E.loadEnv(['oak1', ...])           loads assets/env/<name>.glb (+ <name>_far.glb when index.json lists it). E.env[name] = { parts, info:{r,h,tris,collide} }; missing files only warn
 E.scatter(name, list, opts) -> handle    list = [{ x, z, y?, s?=1, ry?=0, rx?, rz?, tint?:'#hex' }], y is by default E.height(x,z). Instanced, in cells, culled by distance.
                                            opts = { draw:90 (max distance), far:38 (then the _far version), cast:true, sink:0, parent:E.scene }; handle.colliders = [{x,z,r}], handle.remove()
 E.prop(name) -> Object3D                 a single copy of an env model
-E.mat(name, { color, scale }?)           shared material by BIBLE name ('bark','wood','cloth','card_leaf',...): use it on any mesh (triplanar, no UVs needed; card_* need atlas UVs, assets/mat/cards.json). Do not dispose it
+E.mat(name, { color, scale }?)           shared material by BIBLE name ('bark','wood','cloth','card_leaf',...): use it on any mesh (triplanar, no UVs needed; card_* need atlas UVs, assets/mat/cards.json). 'glow' = dim light of its own, E.mat('glow', { vc, color, power: 1.4 }). Do not dispose it
 await E.loadCreatures(ids, (done, all) => {})      ids like 'woods-pale-hare'. Vertex colour c is used as albedo c^1.5. E.has(id) = loaded. A failed file only warns
 const c = E.creature(id)                 null when not loaded -> { group, update(dt, t, { moving, near }), info:{ id, name, rarity, kind, move, speed, height, wide, blurb, box }, head, dispose() }
                                            add c.group to the scene yourself; set group.position / rotation.y. near = true or 0..1. The head looks at E.cam by itself, the eyes shine in the lantern beam
@@ -31,7 +31,7 @@ import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 const V3 = THREE.Vector3, C = THREE.Color, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const BASE = new URL('..', import.meta.url).href;
 // name: [repeats per unit, normal strength, roughness factor, default tint, double sided]
-const MATS = { bark: [.3, 1.5, 1, '#5b4d3f'], moss: [.4, 1.2, 1, '#4a5530'], skin: [.55, .9, 1, '#a39a90'], wetskin: [.6, 1, 1, '#4e5550'], bone: [.6, .8, 1, '#b8ab90'], fur: [.6, 2, 1, '#4a4038'], leather: [.6, 1, .9, '#4a3524'], cloth: [.7, .9, 1, '#4a4a46', 1], sack: [.5, 1.3, 1, '#8a7452', 1], mud: [.35, 1.3, 1, '#3a2f24'], stone: [.3, 1.3, 1, '#6d6a64'], ice: [.3, .7, 1, '#9fc0d0'], snow: [.35, 1, .9, '#dfe6ee'], straw: [.5, 1.3, 1, '#a08a52'], wood: [.35, 1.2, 1, '#6a5846'], metal: [.5, .9, .85, '#6b625a'], scales: [.7, 1.4, .8, '#4a5040'], feather: [.55, 1.1, 1, '#2c2c30'], leaves: [.45, 1.4, 1, '#6a4c2c'] };
+const MATS = { bark: [.3, 1.5, 1, '#5b4d3f'], moss: [.4, 1.2, 1, '#4a5530'], skin: [.55, .9, 1, '#a39a90'], wetskin: [.6, 1, 1, '#4e5550'], bone: [.6, .8, 1, '#b8ab90'], fur: [.6, 2, 1, '#4a4038'], leather: [.6, 1, .9, '#4a3524'], cloth: [.7, .9, 1, '#4a4a46', 1], sack: [.5, 1.3, 1, '#8a7452', 1], mud: [.35, 1.3, 1, '#3a2f24'], stone: [.3, 1.3, 1, '#6d6a64'], ice: [.3, .7, 1, '#9fc0d0'], snow: [.35, 1, .9, '#dfe6ee'], straw: [.5, 1.3, 1, '#a08a52'], wood: [.35, 1.2, 1, '#6a5846'], metal: [.5, .9, .85, '#6b625a'], scales: [.7, 1.4, .8, '#4a5040'], feather: [.55, 1.1, 1, '#2c2c30'], leaves: [.45, 1.4, 1, '#6a4c2c'], paint: [.4, .9, .9, '#7a7468'], concrete: [.3, 1.2, 1, '#77756f'], rubber: [.6, .9, 1, '#3a3a36'], porcelain: [.5, .8, 1, '#cfc8ba'] };
 // photo grade for every tone-mapped material: less saturation, cold shadows
 THREE.ShaderChunk.tonemapping_fragment = `#if defined( TONE_MAPPING )
   gl_FragColor.rgb = toneMapping( gl_FragColor.rgb ); { float gl = dot( gl_FragColor.rgb, vec3( .3, .59, .11 ) ); gl_FragColor.rgb = mix( vec3( gl ), gl_FragColor.rgb, .76 ) * mix( vec3( .9, 1., 1.12 ), vec3( 1. ), smoothstep( 0., .22, gl ) ); }
@@ -96,9 +96,14 @@ export function createEngine(canvas, { tier = 1, onTier } = {}) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uShine; uniform vec3 uTint;').replace('#include <emissivemap_fragment>', 'float ff = clamp(dot(normal, normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += uTint * uShine * (pow(ff, 9.) * .9 + .03);'); };
     m.customProgramCacheKey = () => 'eye'; return m;
   }
+  // dim light of its own: bulbs, dials, waste. The vertex colour (or color) is the light, power its strength
+  function glowMaterial(vc, color, power) {
+    const m = new THREE.MeshStandardMaterial({ name: 'glow', color: color || '#ffffff', vertexColors: vc, roughness: .5 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${(+power || 1.4).toFixed(2)}; diffuseColor.rgb *= .25;`); };
+    m.customProgramCacheKey = () => 'glow' + (power || ''); return m;
+  }
   const clean = n => (n || '').replace(/\.\d+$/, '').toLowerCase();
-  E.mat = (name, { color, scale, vc = false, own = '' } = {}) => { name = clean(name); const k = [name, vc, color, scale, own].join('|'); if (cache.has(k)) return cache.get(k); let m;
-    if (MATS[name]) m = triMaterial(name, vc, color, scale); else if (name.startsWith('card')) m = cardMaterial(name, vc, color); else if (name === 'eye') m = eyeMaterial(color);
+  E.mat = (name, { color, scale, vc = false, own = '', power } = {}) => { name = clean(name); const k = [name, vc, color, scale, own, power].join('|'); if (cache.has(k)) return cache.get(k); let m;
+    if (MATS[name]) m = triMaterial(name, vc, color, scale); else if (name.startsWith('card')) m = cardMaterial(name, vc, color); else if (name === 'eye') m = eyeMaterial(color); else if (name === 'glow') m = glowMaterial(vc, color, power);
     else if (name === 'black') m = new THREE.MeshStandardMaterial({ name, color: '#050404', roughness: .8 }); else return null; cache.set(k, m); return m; };
   // photo leaves: both sides are in the file; wind, and light that shines through from behind
   const foliage = m => { m.side = THREE.FrontSide; m.alphaTest = .38; m.color.multiplyScalar(1.25); m.onBeforeCompile = s => { s.uniforms.uRim = RIM; s.uniforms.uTime = TIME;
@@ -157,12 +162,12 @@ export function createEngine(canvas, { tier = 1, onTier } = {}) {
   E.ground = g => { if (ground) { scene.remove(ground); ground.geometry.dispose(); ground.material.dispose(); } G = { textures: ['forest_leaves_02', 'forest_ground_04', 'mud_forest'], scale: .26, sat: .6, tint: '#ffffff', bumps: 1, radius: 95, paths: [], flat: [], ...g }; const T = [0, 1, 2].map(i => G.textures[i] || G.textures[0]), n = E.tier ? 130 : 90, geo = new THREE.PlaneGeometry(G.radius * 2, G.radius * 2, n, n).rotateX(-Math.PI / 2), P = geo.attributes.position, w = new Float32Array(P.count * 3);
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, E.height(x, z)); w[i * 3] = clamp((noise(x * .09 + 31, z * .09) - .42) * 3.2 + (noise(x * .4, z * .4) - .5) * .8); w[i * 3 + 1] = pathK(x, z); w[i * 3 + 2] = .72 + .5 * noise(x * .13 + 5, z * .13 + 8); } geo.setAttribute('w', new THREE.BufferAttribute(w, 3)); geo.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ color: G.tint, roughness: 1 }), t = T.map(id => texs['g' + id] ||= { d: tex(`assets/ground/${id}_d.webp`, true), n: tex(`assets/ground/${id}_n.webp`) });
-    m.onBeforeCompile = s => { t.forEach((q, i) => { s.uniforms['d' + i] = { value: q.d }; s.uniforms['n' + i] = { value: q.n }; }); s.uniforms.uS = { value: G.scale }; s.uniforms.uSat = { value: G.sat };
+    m.onBeforeCompile = s => { t.forEach((q, i) => { s.uniforms['d' + i] = { value: q.d }; s.uniforms['n' + i] = { value: q.n }; }); s.uniforms.uS = { value: G.scale }; s.uniforms.uSat = { value: G.sat }; s.uniforms.uRo = { value: G.rough || 1 };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 w; varying vec3 vW; varying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = w; vP = position.xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vP; uniform sampler2D d0, d1, d2, n0, n1, n2; uniform float uS, uSat;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vP; uniform sampler2D d0, d1, d2, n0, n1, n2; uniform float uS, uSat, uRo;')
         .replace('#include <map_fragment>', `vec2 u = vec2(vP.x, -vP.y) * uS, u2 = mat2(.8, .6, -.6, .8) * u * .63 + .37; vec3 a = mix(texture2D(d0, u).rgb, texture2D(d0, u2).rgb, smoothstep(.35, .65, fract(vW.z * 3.7))), b = texture2D(d1, u2 * 1.3).rgb, p = texture2D(d2, u * 1.1).rgb; float la = dot(a, vec3(.33)), lb = dot(b, vec3(.33));
           float k1 = smoothstep(.3, .7, vW.x + (lb - la) * .8), k2 = smoothstep(.3, .7, vW.y + (.3 - la) * .4); diffuseColor.rgb *= mix(vec3(dot(mix(mix(a, b, k1), p, k2), vec3(.3, .59, .11))), mix(mix(a, b, k1), p, k2), uSat) * vW.z; vec3 gn = mix(mix(texture2D(n0, u).xyz, texture2D(n1, u2 * 1.3).xyz, k1), texture2D(n2, u * 1.1).xyz, k2);`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gn.z, .3, 1.);').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + mat3(viewMatrix) * vec3(gn.x * 2. - 1., 0., 1. - gn.y * 2.) * 1.3);'); };
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gn.z * uRo, .3, 1.);').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + mat3(viewMatrix) * vec3(gn.x * 2. - 1., 0., 1. - gn.y * 2.) * 1.3);'); };
     m.customProgramCacheKey = () => 'ground'; ground = new THREE.Mesh(geo, m); ground.receiveShadow = true; scene.add(ground); return ground; };
 
   // ---------- environment models

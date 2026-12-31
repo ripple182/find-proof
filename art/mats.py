@@ -7,8 +7,8 @@ from PIL import Image, ImageDraw, ImageFilter
 from concurrent.futures import ThreadPoolExecutor
 import fetch
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-MAT = dict(bark='bark_brown_02', moss='mossy_rock', skin='leather_white', leather='brown_leather', cloth='poly_wool_herringbone', sack='hessian_230', mud='brown_mud_03', stone='rock_face_03', ice='marble_rock_01', snow='snow_02', straw='thatch_roof_angled', wood='moss_wood', metal='rusty_metal_02', leaves='forest_leaves_03', bone='white_plaster_rough_01')
-SAT = dict(moss=.6, leaves=.55, metal=.6, ice=0, mud=.4, straw=.6, bark=.5, wood=.12)
+MAT = dict(bark='bark_brown_02', moss='mossy_rock', skin='leather_white', leather='brown_leather', cloth='poly_wool_herringbone', sack='hessian_230', mud='brown_mud_03', stone='rock_face_03', ice='marble_rock_01', snow='snow_02', straw='thatch_roof_angled', wood='moss_wood', metal='rusty_metal_02', leaves='forest_leaves_03', bone='white_plaster_rough_01', paint='green_metal_rust', concrete='concrete_floor_damaged_01')
+SAT = dict(moss=.6, leaves=.55, metal=.6, ice=0, mud=.4, straw=.6, bark=.5, wood=.12, paint=.05, concrete=.35)
 GROUND = ['forest_leaves_02', 'forest_ground_04', 'forest_floor', 'brown_mud_leaves_01', 'mud_forest', 'brown_mud_03', 'snow_02', 'snow_field_aerial', 'dry_mud_field_001', 'forest_leaves_03', 'rock_ground', 'stony_dirt_path']
 def op(p, n): return Image.open(p).convert('RGB').resize((n, n), Image.LANCZOS)
 def load(id, n):
@@ -63,12 +63,18 @@ def proc(name):
     if name == 'feather': return feather()
     if name == 'scales':
         a, b = cells(n, 420, 7, .7); e = np.clip((b - a) * 40, 0, 1); h = e ** .6 + fft_noise(n, 40, 40, 1) * .04; return np.dstack([.35 + h * .5] * 3), nrm(h, 3.5), .55 - .25 * e
+    if name == 'rubber':
+        cr = np.exp(-np.abs(fft_noise(n, 4, 10, 21)) * 7) * (fft_noise(n, 5, 5, 27) > .3) + .5 * np.exp(-np.abs(fft_noise(n, 12, 5, 22)) * 9) * (fft_noise(n, 5, 5, 28) > .3); gr = fft_noise(n, 120, 120, 23); du = fft_noise(n, 5, 5, 24); h = -cr * .8 + gr * .03
+        return np.dstack([.66 + du * .06 + cr * .05 + gr * .02] * 3), nrm(h, 2.0), np.clip(.42 + du * .09 + cr * .22, .2, .9)
+    if name == 'porcelain':
+        a, b = cells(n, 150, 31); a2, b2 = cells(n, 900, 32); w = fft_noise(n, 9, 9, 33) * .004; e = lambda q, p: 1 - np.clip((q / np.maximum(1e-4, np.abs(np.gradient(q)[0]) + np.abs(np.gradient(q)[1]))) / p, 0, 1); k = e(b - a, 1.6); k2 = e(b2 - a2, .9) * (fft_noise(n, 4, 4, 34) > .1); st = fft_noise(n, 4, 6, 35).clip(0, 2)
+        c = .82 - k * .3 - k2 * .13; return np.dstack([c - st * .05, c - st * .075, c - st * .11]), nrm(-k - k2 * .3, 1.6), np.clip(.17 + k * .5 + st * .12, .08, .9)
     a, b = cells(n, 900, 9); e = np.clip((b - a) * 55, 0, 1) ** .5; w = -np.exp(-np.abs(fft_noise(n, 3, 9, 4)) * 9); v = np.exp(-np.abs(fft_noise(n, 5, 5, 8)) * 10)
     blot = fft_noise(n, 9, 9, 2); h = e * .35 + w * .5 + fft_noise(n, 90, 90, 3) * .05
     if name == 'skin': c = np.dstack([.72 + blot * .05 + w * .16 + e * .06 - v * .07, .70 + blot * .035 + w * .18 + e * .06 - v * .08, .69 + blot * .02 + w * .18 + e * .06 - v * .02]); return c, nrm(h, 2.6), .56 + blot * .06 - e * .08
     c = np.dstack([.62 + blot * .08 - v * .16, .62 + blot * .08 - v * .15, .62 + blot * .07 - v * .1]) + (h * .1)[..., None]; return c, nrm(e * .5 + fft_noise(n, 25, 25, 6) * .12, 2.5), np.clip(.2 + blot * .07 + (1 - e) * .1, .08, .5)
 def mat(name):
-    if name in ('fur', 'feather', 'scales', 'skin', 'wetskin'): c, nn, ro = proc(name); return save('mat', name, even(c, 1, .7, .8), nn, ro)
+    if name in ('fur', 'feather', 'scales', 'skin', 'wetskin', 'rubber', 'porcelain'): c, nn, ro = proc(name); return save('mat', name, even(c, 1, .7, .8), nn, ro)
     c, nn, ro = load(MAT[name], 512)
     if name == 'ice': ro = ro * .3 + .04; c = c * .45 + .4
     if name == 'mud': ro = ro * .55
@@ -162,4 +168,4 @@ if __name__ == '__main__':
         def t(i):
             try: (mat if k == 'mat' else ground)(i)
             except Exception as e: print('FAILED', i, repr(e), flush=True)
-        with ThreadPoolExecutor(8) as p: list(p.map(t, ids or (GROUND if k == 'ground' else [*{**MAT, **dict.fromkeys(['wetskin', 'fur', 'feather', 'scales'])}])))
+        with ThreadPoolExecutor(8) as p: list(p.map(t, ids or (GROUND if k == 'ground' else [*{**MAT, **dict.fromkeys(['wetskin', 'fur', 'feather', 'scales', 'rubber', 'porcelain'])}])))

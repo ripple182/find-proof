@@ -1,0 +1,22 @@
+# Two new zones: carnival (Creepy Carnival) and factory (Abandoned Waste Factory), branch `two-zones`
+The user: "make 30 creatures in each, make them realistic, like super realistic". Read `art/BIBLE.md` first (rules of tone: like a good ghost story; no blood, gore, wounds, corpses, hurt children or pets, weapons used on anyone, religious symbols; original designs, nothing from films, games, internet legends or real accidents). No git commands. Change only your own files. Every command under 4 minutes; run independent ones side by side. Dev browser shots: `node tools/shot.mjs "<page>?...&w=1200&h=900&wait=5000" shots/x.png`, then Read the png and judge it honestly as a photo.
+
+New shared materials beside the old ones (creatures and scenery): `paint` (chipped painted metal, tint = paint colour), `concrete`, `rubber` (suits, masks, hoses, cables, gloves), `porcelain` (old crazed glaze: doll and mask faces, greasepaint too), `glow` (light of its own: small dim things only: bulbs, dials, waste. tint = colour of the light, no shade is put on it). `metal` = rust, `cloth`, `sack` = tent canvas, `wood`, `leather`, `ice` = clear or dirty glass, `black` = darkness.
+Glow is dim and rare: sick yellow-green (.45,.62,.18) in the factory, old warm bulb (.9,.55,.2) in the carnival.
+
+## Creatures (`art/creatures/<zone>_a.py` = nr 1-15 of the zone's list in BIBLE.md, `<zone>_b.py` = nr 16-30)
+`art/COOKBOOK.md` is the API, `art/creatures/{woods,fields,frost,pines}.py` hold helpers and good examples (coats, hats, faces, lantern). Function name = name in snake_case; the id typed in Creature(...) = zone + '-' + kebab name (see `assets/creatures/<zone>.json`, already written: do not edit it except `move`/`speed` of your own; heights are filled in later). Build: `python art/build.py <zone> name1 name2`; never edit `<zone>.py`, `kit.py` or other files.
+What made the old ones look fake, so avoid it:
+- clothes that look like fur or wool blobs: cloth needs hard folds, hems, seams, collars, buttons, sleeve ends, sagging knees. Use robe rows with folds, `d=('fold', ...)` with low amounts, separate parts for coat, trousers, collar; thin hems; and never lump detail on cloth.
+- smooth balloon limbs and faces without structure: brow, sockets, cheekbones, nose, lips; human() for real heads and hands wherever a face or hand is human.
+- everything one brown. Give each its own muted colours, stains and paint rests, still dark and old.
+- floating parts, stretched thin arms in `near`/`move`, eyes that bulge.
+- too small details lost: spend triangles on head and hands (own part with a small cell).
+Man-made things (machines, booths, barrels, carts) need straight edges, thickness, bolts, rims, slats: use `q.box` with small r, `cap`, small cells (height/250), k=.004 so that edges stay sharp, several parts.
+Look at every creature you made at least twice: `creature.html?ids=...` game light and `&day=1`; a sheet of 5 or 6 at a time, plus one with `&near=1` and one with `&move=1`; fix the weakest ones first. Triangles: common/rare 7k, epic 10k, legendary/secret 14k; under 350 KB; at most 5 materials, 32 bones.
+
+## Scenery (`js/zones/<zone>.js`, `art/env_<zone>.py`, `art/env_list_<zone>.py`)
+Contract of zone files: `art/CONTRACT2.md` (last section) and the ENGINE API comment on top of `js/engine.js`; `js/arch.js` exports `Build` (board, limb, lump, add) and `rng`. Examples: `js/zones/fields.js`, `js/zones/swamp.js`. The edge of the zone (80-105) stays closed with dark trees, fences or walls.
+New models: Poly Haven only (CC0). `python art/fetch.py model <id> 1k`; list them like `art/env_list.py` in `art/env_list_<zone>.py`; `ENV_LIST=art/env_list_<zone>.py "<blender>" -b --factory-startup -P art/env_scan.py -- <npz dir> 0` (and 1); then `art/env_<zone>.py` = `import env; env.scans(npz dir); ...own env.glb(...) models...; env.save_extra('<zone>')`. Names of new models start with the zone's first letter and `_` (`c_`, `f_`) so they never overwrite old ones. npz dir: a new folder `../find-proof-art/npz-<zone>`. At most 14 scans, new files under 4.5 MB together.
+Ground textures new in `assets/ground`: `asphalt_02`, `concrete_floor_damaged_01`, `gravel_floor_02` (all others are listed in the folder).
+Test your zone alone: `zone.html?z=<zone>&x=0&zz=68&yaw=0&eye=2.6` (yaw 0 looks to -z; `&day=1` neutral light to check shapes; `&info` prints draw calls and triangles to the shot output). Budget: 200 draw calls, 330k triangles from any place on the paths.

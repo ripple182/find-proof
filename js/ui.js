@@ -45,6 +45,8 @@ const ZICON = {
   swamp: svg(`<path d="M10 25V13M17 25V8M23 25V15M3 25c3-2 5-2 8 0 3-2 6-2 9 0 3-2 6-2 9 0M6 29c4-1.5 14-1.5 19 0" ${ZL}/><path d="M10 7v6M17 3v6M23 10v5" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>`),
   pines: svg(`<path d="M16 3v26M16 7l-3 3.5M16 7l3 3.5M16 12l-5 4.5M16 12l5 4.5M16 18l-7 5M16 18l7 5" ${ZL}/>`),
   frost: svg(`<path d="M16 3.5v25M5.2 9.8l21.6 12.5M26.8 9.8 5.2 22.3M13 5.5l3 3 3-3M13 26.5l3-3 3 3M5.5 13.5l4-1.2-1-4M26.5 18.5l-4 1.2 1 4M26.5 13.5l-4-1.2 1-4M5.5 18.5l4 1.2-1 4" ${ZL}/>`),
+  carnival: svg(`<path d="M16 3v5M16 8C13 13 8 15 3 16.500h26C24 15 19 13 16 8zM5 17v11h22V17M12.500 28c0-5 1-8 3.500-10.500 2.500 2.500 3.500 5.500 3.500 10.500M16 3l5 1.700-5 1.800M9 13.800V17M23 13.800V17" ${ZL}/>`),
+  factory: svg(`<circle cx="16" cy="16" r="12.500" ${ZL}/><path d="M16 16m-2.200-3.800-3.300-5.700a11 11 0 0 1 11 0l-3.300 5.700a4.400 4.400 0 0 0-4.400 0zM20.400 16H27a11 11 0 0 1-5.500 9.500l-3.300-5.700A4.400 4.400 0 0 0 20.400 16zM11.600 16H5a11 11 0 0 0 5.500 9.500l3.300-5.700A4.400 4.400 0 0 1 11.600 16z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="currentColor"/>`),
   fields: svg(`<path d="M16 30V12M16 24c-6-1-8-5-9-10 5 1 8 4 9 8M16 20c5-2 8-6 8-11-5 2-7 5-8 9" ${ZL}/><path d="M16 3c2.5 3 2.5 8 0 11-2.5-3-2.5-8 0-11z" fill="currentColor"/>`),
 };
 // A faint eyeshine: two small wet points, never level.
@@ -85,7 +87,7 @@ const woodsArt = () => `<div class="art" aria-hidden="true"><div class="ph"></di
 const BOB_LINES = {
   full: ['Full pack. Shut the door, then show me.', 'You stayed out long. What did you get?'],
   some: ['Put them on the counter. I pay for proof.', 'Did it see you?'],
-  none: ['No photos yet. Stay close to your light.', 'Bring me proof and I will pay you.', 'I heard it again last night, near the swamp.'],
+  none: ['No photos yet. Stay close to your light.', 'Bring me proof and I will pay you.', 'I heard it again last night, near the swamp.', 'The fair left years ago. I still hear the music.', 'Do not touch the drums at the factory.'],
 };
 
 export function createUI(h = {}) {
@@ -103,7 +105,7 @@ export function createUI(h = {}) {
     <div class="where"><div class="zone" data-r="zone">Lodge</div><button class="btn green upd" data-a="update" data-r="upd" hidden>Update ready! Tap to get it</button></div>
     <div class="btns">
       <button class="btn hb" data-now="bag" data-r="bagBtn" aria-label="Backpack"><i class="ic">${ART.backpack('#5d5a3e')}</i><b data-r="bagN">0/5</b></button>
-      <button class="btn hb tan" data-now="book" data-r="bookBtn" aria-label="Scrapbook"><i class="ic">${ICON.book}</i><b data-r="bookN">0/150</b><kbd class="key">B</kbd></button>
+      <button class="btn hb tan" data-now="book" data-r="bookBtn" aria-label="Scrapbook"><i class="ic">${ICON.book}</i><b data-r="bookN">0/210</b><kbd class="key">B</kbd></button>
       <button class="btn hb wood" data-now="mute" data-r="mute" aria-label="Sound"><i class="ic">${ICON.sound}</i></button>
     </div>
   </div>
@@ -277,7 +279,7 @@ export function createUI(h = {}) {
     const old = r.coins[C]?.t; txt(r.coins, fmt(S.coins)); if (old !== undefined && old !== r.coins[C].t) r.coinsP.animate?.([{ scale: 1 }, { scale: 1.14 }, { scale: 1 }], 260);
     txt(r.zone, S.zoneName || ZONE[S.zone]?.name || 'Lodge'); css(r.zone, '--zc', ZONE[S.zone]?.color || '#b98a4a');
     const full = S.bag.length >= S.cap; txt(r.bagN, full ? 'FULL' : `${S.bag.length}/${S.cap}`); cls(r.bagBtn, 'full', full);
-    txt(r.bookN, `${found}/${ALL_N || 150}`); paintMute(); cls(root, 'in-lodge', S.zone === 'lodge');
+    txt(r.bookN, `${found}/${ALL_N || 210}`); paintMute(); cls(root, 'in-lodge', S.zone === 'lodge');
     for (const id of FLASK_IDS) {
       const f = flaskEl[id], n = S.flasks[id] || 0, left = S.active[id] || 0;
       show(f.b, n > 0 || left > 0); txt(f.n, n); cls(f.b, 'on', left > 0); css(f.b, '--p', Math.round(Math.min(1, left / FLASKS[id].secs) * 120) / 120);

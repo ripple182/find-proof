@@ -1,16 +1,16 @@
 # Find Proof
-A realistic, eerie 3D first-person game for the browser. Scary like a good ghost story: nothing attacks, no blood. You start at a ranger lodge in the woods, walk through an archway into one of five zones, photograph the things that live there, sell the proof to Ranger Bob, upgrade your gear and fill your scrapbook.
+A realistic, eerie 3D first-person game for the browser. Scary like a good ghost story: nothing attacks, no blood. You start at a ranger lodge in the woods, walk through an archway into one of seven zones, photograph the things that live there, sell the proof to Ranger Bob, upgrade your gear and fill your scrapbook.
 
 Run `npm start`, then open http://localhost:5174 (no install needed, three.js is in `vendor/`).
 
 - `js/data.js`: all tuning (zones, rarities, prices, gear, flasks, scrapbook bonus). Start here to change the game.
 - `js/game.js`: the game loop, walking, camera, taking photos, saving.
-- `js/zones/*.js`: one file per zone (light, fog, ground, scenery): `woods`, `swamp`, `pines`, `frost`, `fields`. `js/zones/index.js` puts them together with the 30 anomalies of each zone from `assets/creatures/<zone>.json`.
+- `js/zones/*.js`: one file per zone (light, fog, ground, scenery): `woods`, `swamp`, `pines`, `frost`, `fields`, `carnival`, `factory`. `js/zones/index.js` puts them together with the 30 anomalies of each zone from `assets/creatures/<zone>.json`.
 - `js/lodge.js`: the lodge, the clearing and Ranger Bob. `js/arch.js`: the archways. `js/hands.js`: your arms with the lantern and the camera.
 - `js/ui.js`, `style.css`: everything on the screen (joystick, buttons, shop, scrapbook, backpack, title).
 - `js/audio.js`: all sound and music, made in code with WebAudio, no sound files.
 - `js/engine.js`: light, fog, ground, scenery, creatures and photos (the API is at the top of the file). It lowers the quality by itself on a slow tablet.
-- `art/`: how the models are made. `BIBLE.md` lists all 150 anomalies and the rules, `COOKBOOK.md` shows how to make one, `python art/build.py <zone> [name]` builds them (needs Blender 5.2). `CREDITS.md` lists the sources.
+- `art/`: how the models are made. `BIBLE.md` lists all 210 anomalies and the rules, `COOKBOOK.md` shows how to make one, `python art/build.py <zone> [name]` builds them (needs Blender 5.2). `CREDITS.md` lists the sources.
 - `js/update.js`: the "Update ready" button. Run `node tools/release.mjs` before publishing so players are told.
 - `creature.html?zone=woods`: shows the anomalies of a zone without playing (`&day=1` for daylight).
 

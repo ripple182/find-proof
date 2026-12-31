@@ -234,6 +234,59 @@ def rbox(M, mat, c, s, rn, col=1., jit=.02, rot=0., tilt=0., seg=1, bev=.12):
     ca, sa = math.cos(tilt), math.sin(tilt); R = np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]]); ca, sa = math.cos(rot), math.sin(rot); R = np.array([[ca, 0, sa], [0, 1, 0], [-sa, 0, ca]]) @ R
     uv = np.array(Q) * .35 + rn.uniform(0, 1, 2); edge = (np.abs(Nn).sum(1) > 1.5) * .16; k = rn.uniform(.78, 1.05) * col
     M.add(mat, V @ R.T + np.asarray(c), Nn @ R.T, np.array(T), uv, np.repeat((k * (1 - edge))[:, None], 3, 1))
+def scans(npz):
+    """Poly Haven models from the npz files of env_scan.py"""
+    DOCS = dict(rock_a='mossy rock', rock_b='flat mossy rock', rock_c='round mossy rock', rocks_small='three small mossy stones', boulder_a='bare boulder; pines, fields', boulder_b='tall bare boulder', stump_a='old rotten stump', stump_b='second stump', log_a='thick fallen trunk', log_b='thin fallen trunk', roots_a='big root cluster, beside oaks', roots_b='flat pine roots, on the ground', root_c='one root, on the ground', branches_dry='dry branches', fern_a='fern', fern_b='smaller fern', shrub_a='low shrub', shrub_b='bush', nettle='nettles', weed='flat weeds', sorrel='low ground plants', lantern_old='wooden lantern, for tables and posts', shelf='big worn shelf; lodge', shelf_small='small shelf with drawers; lodge', table='table with drawers; lodge', stove='iron stove; lodge', camera_old='old camera, enlarged; counter', oil_lamp='oil lamp; lodge')
+    imgc = {}
+    TINT = dict(namaqualand_boulder_04=(.85, .75, .76, .74), boulder_01=(.4, .85, .85, .85), root_cluster_01=(.72, .62, .56, .5), pine_roots=(.3, 1, 1, 1), fern_02=(.45, .72, .72, .6), shrub_sorrel_01=(.5, .75, .75, .7), shrub_03=(.35, .85, .85, .8), shrub_02=(.35, .8, .8, .75), nettle_plant=(.3, .85, .85, .8), painted_wooden_chair_01=(.3, .5, .39, .28), WoodenTable_03=(.35, .66, .56, .45), wooden_bookshelf_worn=(.2, .6, .48, .36), wooden_display_shelves_01=(.2, .75, .66, .55), wine_barrel_01=(.35, .8, .75, .7), barrel_stove=(.4, .7, .66, .62))   # less colour, then multiply: old, damp, muted
+    BIG = ('namaqualand_boulder_04', 'root_cluster_01', 'dead_tree_trunk_02')
+    def tint(model, im):
+        g, *c = TINT.get(model, (.2, .95, .95, .95)); a = np.array(im).astype('f'); a = (a * (1 - g) + a.mean(2, keepdims=True) * g) * c; return Image.fromarray(np.clip(a, 0, 255).astype('u1'))
+    def img(model, f, size, alpha=None, q=80, tone=True):
+        k = (model, f, size)
+        if k not in imgc:
+            im = Image.open(f'{ART}model/{model}/textures/{f}').convert('RGB').resize((size, size), Image.LANCZOS)
+            if tone: im = tint(model, im)
+            if alpha: a = np.array(Image.open(f'{ART}model/{model}/textures/{alpha}')); a = a[..., -1] if a.ndim == 3 else a; a = (a // 257).astype('u1') if a.max() > 255 else a.astype('u1'); im.putalpha(Image.fromarray(a).resize((size, size))); im = finish(im)
+            imgc[k] = webp(im, q)
+        return imgc[k]
+    for f in sorted(glob.glob(npz + '/*.npz')):
+        name = os.path.basename(f)[:-4]; z = np.load(f); m = json.loads(str(z['meta'])); o = m['opt']; model = m['model']; p = z['co'] * m['scale']; n = z['no']; leafy = o.get('leafy'); size = 1024 if model in BIG else o.get('tex', 512)
+        p = p[:, [0, 2, 1]] * [1, 1, -1]; n = n[:, [0, 2, 1]] * [1, 1, -1]; lo, hi = p.min(0), p.max(0); p = p - [(lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * o.get('sink', 0), (lo[2] + hi[2]) / 2]; uv = z['uv'] * [1, -1] + [0, 1]; parts = []; files = os.listdir(f'{ART}model/{model}/textures')
+        if leafy: n = n * .2 + [0, 1, 0]
+        for mi, (mn, tx) in enumerate(m['mats']):
+            T_ = z['t'][z['mi'] == mi]
+            if not len(T_) or 'flame' in mn: continue
+            raw = np.concatenate([p[T_.ravel()], n[T_.ravel()], uv[T_.ravel()]], 1); _, ix, inv = np.unique(np.round(raw, 4), axis=0, return_index=True, return_inverse=True); raw = raw[ix]; g = lambda *k: next((t for t in tx if any(s in t for s in k)), None); d = g('_diff', '_col'); al = None
+            if leafy: al = next((q for q in files if 'alpha' in q), None); 
+            y = raw[:, 1]; H_ = max(.1, y.max()); c = np.repeat((.55 + .45 * np.clip(y / (H_ * .35), 0, 1))[:, None], 3, 1)
+            q = dict(mat='scan_' + model, p=raw[:, :3], n=raw[:, 3:6], uv=raw[:, 6:], t=inv.reshape(-1, 3), c=c, cut=bool(leafy)); q['ds'] = 0
+            if leafy: q['t'] = np.concatenate([q['t'], q['t'][:, ::-1]])
+            if 'glass' in mn or not d: q.update(mat='ice', base=[.25, .22, .18], rough=.2)   # old glass: the game's ice material
+            else:
+                q['tex'] = img(model, d, size, None) if not leafy or not (al or d.endswith('.png')) else img(model, d, size, al or d)
+                nr = g('_nor'); arm = g('_arm', '_rough', '_metal')
+                if nr and not leafy: q['nor'] = img(model, nr, min(size, 512), None, 78, False)
+                if o.get('metal') and arm: q['arm'] = img(model, arm, 256, None, 80, False)
+            parts.append(q)
+        doc = DOCS.get(name, name.replace('_', ' ')); small = leafy or name in ('roots_b', 'root_c', 'branches_dry', 'spade', 'oil_lamp', 'camera_old', 'lantern_old', 'suitcase', 'bucket'); glb(name, parts, 0 if small else True, doc)
+        if name in ('rock_a', 'rock_b', 'rock_c', 'boulder_a', 'stump_a', 'log_a'):   # snow lies on what looks up
+            q = parts[0]; P0 = q['p']; _, ix, iv = np.unique(np.round(P0, 3), axis=0, return_index=True, return_inverse=True); iv = iv.ravel(); P_ = P0[ix]; T_ = iv[q['t']]; fn = np.cross(P_[T_[:, 1]] - P_[T_[:, 0]], P_[T_[:, 2]] - P_[T_[:, 0]]); N_ = np.zeros_like(P_); [np.add.at(N_, T_[:, j], fn) for j in range(3)]; N_ /= np.maximum(np.linalg.norm(N_, axis=1, keepdims=True), 1e-9)
+            for _ in range(2): A_ = N_.copy(); [np.add.at(A_, T_[:, j], N_[T_[:, (j + 1) % 3]]) for j in range(3)]; N_ = A_ / np.maximum(np.linalg.norm(A_, axis=1, keepdims=True), 1e-9)
+            w = np.clip((N_[:, 1] - .3 + .12 * np.sin(P_[:, 0] * 5 + P_[:, 2] * 3)) * 2.6, 0, 1) * np.clip(P_[:, 1] * 5, 0, 1); T_ = T_[w[T_].max(1) > .02]; u, inv = np.unique(T_, return_inverse=True); w = w[u][:, None]
+            s = dict(mat='snow', p=P_[u] + (np.array([0, 1, 0]) * .8 + N_[u] * .4) * .13 * w - N_[u] * .05 * (1 - w), n=N_[u] * .7 + [0, .4, 0], t=inv.reshape(-1, 3), uv=P_[u][:, [0, 2]] * .4, c=np.ones((len(u), 3))); glb(name + '_snow', parts + [s], True, doc + ', snow on top; frost')
+def save_extra(zone):
+    """After glb(...) and scans(...) calls of art/env_<zone>.py: adds the new files to index.json and writes art/ENV-<zone>.md. Old entries stay."""
+    import time
+    lock = OUT + '.lock'
+    for _ in range(200):
+        try: os.mkdir(lock); break
+        except OSError: time.sleep(.05)
+    try:
+        d = json.load(open(OUT + 'index.json')); d.update(INDEX); json.dump(d, open(OUT + 'index.json', 'w'), separators=(',', ':'))
+    finally: os.rmdir(lock)
+    p = f'{H}/ENV-{zone}.md'; old = {l.split(' | ')[0]: l for l in open(p, encoding='utf8').read().splitlines() if ' | ' in l and not l.startswith('name |')} if os.path.exists(p) else {}; old.update(DOC)
+    open(p, 'w', newline='\n', encoding='utf8').write(f'# Extra models of {zone} (art/env_{zone}.py; format as in ENV.md)\nname | size x, y, z | triangles | collider | file | use\n' + '\n'.join(old.values()) + '\n'); print(len(INDEX), 'files added to index.json')
 def main(npz):
     C = make_cards(); fol = {'foliage_' + k: v for k, v in C.items()}
     if '--cards' in sys.argv:
@@ -340,46 +393,7 @@ def main(npz):
     rbox(M, 'black', [0, 1., -.35], [2., 2., .1], rn, .5); rbox(M, 'wood', [0, 2.25, .15], [4.3, .24, 1.5], rn, .7, .02); rbox(M, 'stone', [0, .02, .75], [3.4, .16, .8], rn, .6, .02)
     for i in range(3): tube(M, 'bark', [[-.6, .25 + (i == 2) * .24, -.05 + i * .13 - (i == 2) * .2], [.6, .27 + (i == 2) * .22, .05 + i * .1 - (i == 2) * .2]], [.13, .12], 8, rn, .05, col=(.4, .36, .34), cap=True)
     glb('fireplace', P(M), 1.9, 'stone fireplace with chimney 5.1 high, front to +z, put the fire light at (0, 0.6, 0.2); lodge')
-    # scans
-    DOCS = dict(rock_a='mossy rock', rock_b='flat mossy rock', rock_c='round mossy rock', rocks_small='three small mossy stones', boulder_a='bare boulder; pines, fields', boulder_b='tall bare boulder', stump_a='old rotten stump', stump_b='second stump', log_a='thick fallen trunk', log_b='thin fallen trunk', roots_a='big root cluster, beside oaks', roots_b='flat pine roots, on the ground', root_c='one root, on the ground', branches_dry='dry branches', fern_a='fern', fern_b='smaller fern', shrub_a='low shrub', shrub_b='bush', nettle='nettles', weed='flat weeds', sorrel='low ground plants', lantern_old='wooden lantern, for tables and posts', shelf='big worn shelf; lodge', shelf_small='small shelf with drawers; lodge', table='table with drawers; lodge', stove='iron stove; lodge', camera_old='old camera, enlarged; counter', oil_lamp='oil lamp; lodge')
-    imgc = {}
-    TINT = dict(namaqualand_boulder_04=(.85, .75, .76, .74), boulder_01=(.4, .85, .85, .85), root_cluster_01=(.72, .62, .56, .5), pine_roots=(.3, 1, 1, 1), fern_02=(.45, .72, .72, .6), shrub_sorrel_01=(.5, .75, .75, .7), shrub_03=(.35, .85, .85, .8), shrub_02=(.35, .8, .8, .75), nettle_plant=(.3, .85, .85, .8), painted_wooden_chair_01=(.3, .5, .39, .28), WoodenTable_03=(.35, .66, .56, .45), wooden_bookshelf_worn=(.2, .6, .48, .36), wooden_display_shelves_01=(.2, .75, .66, .55), wine_barrel_01=(.35, .8, .75, .7), barrel_stove=(.4, .7, .66, .62))   # less colour, then multiply: old, damp, muted
-    BIG = ('namaqualand_boulder_04', 'root_cluster_01', 'dead_tree_trunk_02')
-    def tint(model, im):
-        g, *c = TINT.get(model, (.2, .95, .95, .95)); a = np.array(im).astype('f'); a = (a * (1 - g) + a.mean(2, keepdims=True) * g) * c; return Image.fromarray(np.clip(a, 0, 255).astype('u1'))
-    def img(model, f, size, alpha=None, q=80, tone=True):
-        k = (model, f, size)
-        if k not in imgc:
-            im = Image.open(f'{ART}model/{model}/textures/{f}').convert('RGB').resize((size, size), Image.LANCZOS)
-            if tone: im = tint(model, im)
-            if alpha: a = np.array(Image.open(f'{ART}model/{model}/textures/{alpha}')); a = a[..., -1] if a.ndim == 3 else a; a = (a // 257).astype('u1') if a.max() > 255 else a.astype('u1'); im.putalpha(Image.fromarray(a).resize((size, size))); im = finish(im)
-            imgc[k] = webp(im, q)
-        return imgc[k]
-    for f in sorted(glob.glob(npz + '/*.npz')):
-        name = os.path.basename(f)[:-4]; z = np.load(f); m = json.loads(str(z['meta'])); o = m['opt']; model = m['model']; p = z['co'] * m['scale']; n = z['no']; leafy = o.get('leafy'); size = 1024 if model in BIG else o.get('tex', 512)
-        p = p[:, [0, 2, 1]] * [1, 1, -1]; n = n[:, [0, 2, 1]] * [1, 1, -1]; lo, hi = p.min(0), p.max(0); p = p - [(lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * o.get('sink', 0), (lo[2] + hi[2]) / 2]; uv = z['uv'] * [1, -1] + [0, 1]; parts = []; files = os.listdir(f'{ART}model/{model}/textures')
-        if leafy: n = n * .2 + [0, 1, 0]
-        for mi, (mn, tx) in enumerate(m['mats']):
-            T_ = z['t'][z['mi'] == mi]
-            if not len(T_) or 'flame' in mn: continue
-            raw = np.concatenate([p[T_.ravel()], n[T_.ravel()], uv[T_.ravel()]], 1); _, ix, inv = np.unique(np.round(raw, 4), axis=0, return_index=True, return_inverse=True); raw = raw[ix]; g = lambda *k: next((t for t in tx if any(s in t for s in k)), None); d = g('_diff', '_col'); al = None
-            if leafy: al = next((q for q in files if 'alpha' in q), None); 
-            y = raw[:, 1]; H_ = max(.1, y.max()); c = np.repeat((.55 + .45 * np.clip(y / (H_ * .35), 0, 1))[:, None], 3, 1)
-            q = dict(mat='scan_' + model, p=raw[:, :3], n=raw[:, 3:6], uv=raw[:, 6:], t=inv.reshape(-1, 3), c=c, cut=bool(leafy)); q['ds'] = 0
-            if leafy: q['t'] = np.concatenate([q['t'], q['t'][:, ::-1]])
-            if 'glass' in mn or not d: q.update(mat='ice', base=[.25, .22, .18], rough=.2)   # old glass: the game's ice material
-            else:
-                q['tex'] = img(model, d, size, None) if not leafy or not (al or d.endswith('.png')) else img(model, d, size, al or d)
-                nr = g('_nor'); arm = g('_arm', '_rough', '_metal')
-                if nr and not leafy: q['nor'] = img(model, nr, min(size, 512), None, 78, False)
-                if o.get('metal') and arm: q['arm'] = img(model, arm, 256, None, 80, False)
-            parts.append(q)
-        doc = DOCS.get(name, name.replace('_', ' ')); small = leafy or name in ('roots_b', 'root_c', 'branches_dry', 'spade', 'oil_lamp', 'camera_old', 'lantern_old', 'suitcase', 'bucket'); glb(name, parts, 0 if small else True, doc)
-        if name in ('rock_a', 'rock_b', 'rock_c', 'boulder_a', 'stump_a', 'log_a'):   # snow lies on what looks up
-            q = parts[0]; P0 = q['p']; _, ix, iv = np.unique(np.round(P0, 3), axis=0, return_index=True, return_inverse=True); iv = iv.ravel(); P_ = P0[ix]; T_ = iv[q['t']]; fn = np.cross(P_[T_[:, 1]] - P_[T_[:, 0]], P_[T_[:, 2]] - P_[T_[:, 0]]); N_ = np.zeros_like(P_); [np.add.at(N_, T_[:, j], fn) for j in range(3)]; N_ /= np.maximum(np.linalg.norm(N_, axis=1, keepdims=True), 1e-9)
-            for _ in range(2): A_ = N_.copy(); [np.add.at(A_, T_[:, j], N_[T_[:, (j + 1) % 3]]) for j in range(3)]; N_ = A_ / np.maximum(np.linalg.norm(A_, axis=1, keepdims=True), 1e-9)
-            w = np.clip((N_[:, 1] - .3 + .12 * np.sin(P_[:, 0] * 5 + P_[:, 2] * 3)) * 2.6, 0, 1) * np.clip(P_[:, 1] * 5, 0, 1); T_ = T_[w[T_].max(1) > .02]; u, inv = np.unique(T_, return_inverse=True); w = w[u][:, None]
-            s = dict(mat='snow', p=P_[u] + (np.array([0, 1, 0]) * .8 + N_[u] * .4) * .13 * w - N_[u] * .05 * (1 - w), n=N_[u] * .7 + [0, .4, 0], t=inv.reshape(-1, 3), uv=P_[u][:, [0, 2]] * .4, c=np.ones((len(u), 3))); glb(name + '_snow', parts + [s], True, doc + ', snow on top; frost')
+    scans(npz)
     json.dump(INDEX, open(OUT + 'index.json', 'w'), separators=(',', ':'))
     tot = sum(os.path.getsize(f) for f in glob.glob(OUT + '*.glb')) / 1e6
     open(H + '/ENV.md', 'w', newline='\n').write(f"""# assets/env/: {len(INDEX)} files, {tot:.1f} MB (made by art/env_scan.py, then art/env.py)

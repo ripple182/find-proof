@@ -1,5 +1,5 @@
 // The gates: buildArch(E, { label, style }) -> { group, update(dt, t) }. Opening 5 wide and 5.5 tall, at the origin, front +z.
-// style = woods | swamp | pines | frost | fields | lodge. Also exports Build: natural timber, limbs and stones made of E.mat materials (used by zones).
+// style = woods | swamp | pines | frost | fields | carnival | factory | lodge. Also exports Build: natural timber, limbs and stones made of E.mat materials (used by zones).
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), BASE = new URL('..', import.meta.url).href;
@@ -105,6 +105,39 @@ const STYLES = {
   frost(B, r) { frame(B, r, '#7c7a77'); both(s => { B.lump('snow', s * 3.2, -.12, 0, 3, 1.1, 2.4, '#cfd8e2', { rough: .3, det: 4 }); B.lump('snow', s * 3, 9.04, 0, 1.1, .4, 1.05, '#dfe6ee', { rough: .2 }); }); for (let i = 0; i < 9; i++) B.lump('snow', -3.8 + i * .95, 8.66, (r() - .5) * .1, 1.5, .3 + r() * .22, .82, '#dfe6ee', { rough: .22 }); return ['icicles', E => { for (const x of [-2.6, .2, 2.7]) for (const z of [.3, -.3]) put(E, this_, 'icicles', x, 7.96, z, .8 + Math.abs(x) * .06); }]; },
   fields(B, r) { frame(B, r, '#746a5e'); both(s => { for (let i = 0; i < 5; i++) B.board('wood', V(s * 3.4, .9 + i * .03 + (i % 3) * .75, .1), V(s * (5.4 + r() * .9), .7 + (i % 3) * .72 + r() * .3, .12 + r() * .1), .1, .32, '#7e7466', { side: V(0, 0, 1) }); });
     return ['corn_a', 'corn_b', 'grass_b', E => both(s => { put(E, this_, 'corn_a', s * 5, 0, -.9, 1, s); put(E, this_, 'corn_b', s * 5.9, 0, .8, 1, s * 2); put(E, this_, 'corn_a', s * 7, 0, -.3, 1.05, s * 3); put(E, this_, 'grass_b', s * 4, 0, .9, .7); })]; },
+  // the fair: two striped poles, a scalloped canvas, a painted marquee with old bulbs, three of them still alive
+  carnival(B, r) {
+    const red = '#6a322b', cream = '#8f836c', gold = '#6a5530';
+    both(s => {
+      const x = s * 3.1, lean = s * .1; for (let i = 0; i < 15; i++) { const y = -.6 + i * .66, a = V(x + lean * i / 15, y, 0), b = V(x + lean * (i + 1) / 15, y + .67, 0); B.limb('paint', [a, a.clone().lerp(b, .5), b], .33, .33, i % 2 ? red : cream, { seg: 12, rough: .03, ridge: .01, n: 2, shade: damp }); }
+      B.limb('wood', [V(x, -.5, 0), V(x, .12, 0), V(x, .5, 0)], .62, .5, '#5e5044', { seg: 10, rough: .08, ridge: .02 }); B.lump('paint', x + lean, 9.55, 0, .85, .85, .85, gold, { rough: .1 }); B.limb('metal', [V(x + lean, 9.8, 0), V(x + lean, 10.7, 0)], .06, .02, '#6a5a44', { seg: 6 });
+      B.limb('sack', [V(x + lean, 8.9, 0), V(s * 5.4, 4.6, .5), V(s * 7.3, -.2, .8)], .035, .035, '#7d6c52', { seg: 5, rough: .05, ridge: 0 }); B.board('wood', V(s * 7.35, .7, .85), V(s * 7.15, -.4, .75), .12, .12, '#5e5044');
+      for (let i = 0; i < 5; i++) { const k = (i + .6) / 5.6, X = x + lean + (s * 7.3 - x) * k, Y = 8.9 - 9.1 * k + 1.1 * Math.sin(k * 3.14) * -.5, l = .55 + r() * .3; if (Y > 1) B.board('cloth', V(X, Y, .5 * k), V(X + s * .06, Y - l, .5 * k + .1), .42, .02, [red, cream, '#41585a'][i % 3], { wear: .06 }); }   // what is left of the bunting
+    });
+    const W = 3.9, top = x => 8.62 + 1.15 * Math.cos(x / W * 1.35), N = 26;   // the marquee board: slats cut to a curve
+    for (let i = 0; i < N; i++) { const x = -W + (i + .5) * 2 * W / N; if (i === 19) continue; B.board('paint', V(x, 8.0 + r() * .03, 0), V(x + (r() - .5) * .03, top(x), 0), 2 * W / N - .015, .16, i % 4 < 2 ? red : '#73352f', { wear: .02 }); }
+    for (const z of [.12, -.12]) { B.limb('paint', Array.from({ length: 13 }, (_, i) => { const x = -W + i / 12 * 2 * W; return V(x, top(x), z); }), .1, .1, gold, { seg: 7, rough: .06, ridge: 0, n: 26 }); B.limb('paint', [V(-W, 8.03, z), V(0, 7.98, z), V(W, 8.03, z)], .08, .08, gold, { seg: 7, rough: .06, ridge: 0 });
+      for (let i = 0; i < 17; i++) { const x = -W + .25 + i / 16 * (2 * W - .5), y = top(x) - .3, on = i === 3 || i === 10 || i === 14; if (i === 6 || i === 12) continue; B.lump(on ? 'glow' : 'ice', x, y, z * 1.35, .15, .15, .15, on ? '#c98a45' : '#5b5344', { rough: .02, det: 1 }); } }
+    for (let i = 0; i < 12; i++) { const x = -2.75 + i * .5, l = .2 + r() * .14 + (i === 1 || i === 8 ? .35 : 0); for (const z of [.24, -.24]) B.board('sack', V(x, 7.98, z * .6), V(x + (r() - .5) * .08, 7.98 - l, z * 1.2), .49, .025, i % 2 ? cream : red, { wear: .08 }); }
+    return ['grass_b', E => { put(E, this_, 'grass_b', 4.1, 0, .7, .6); put(E, this_, 'grass_b', -4.3, 0, -.6, .7, 2); put(E, this_, 'grass_b', -3.9, 0, .9, .5, 4); }];
+  },
+  // the plant: rusty girders on concrete feet, pipes, a cage lamp, hazard stripes worn off
+  factory(B, r) {
+    const rust = '#6b5546', yel = '#8d7a34', grey = '#6f6d66';
+    const girder = (a, b, side) => { const n = side.clone().cross(b.clone().sub(a).normalize()).normalize(); for (const k of [-.3, .3]) B.board('paint', a.clone().addScaledVector(n, k), b.clone().addScaledVector(n, k), .62, .09, yel, { side, wear: .015, shade: damp }); B.board('metal', a, b, .1, .56, rust, { side, wear: .01, shade: damp }); };
+    both(s => {
+      const x = s * 3.1; girder(V(x, .4, 0), V(x + s * .05, 9.1, 0), V(0, 0, 1)); B.board('concrete', V(x, -.6, 0), V(x, .75, 0), 1.35, 1.35, grey, { wear: .07 }); B.board('metal', V(x, .72, 0), V(x, .8, 0), 1.05, 1.05, rust, { wear: .01 });
+      for (const [a, b] of [[.4, .4], [-.4, .4], [.4, -.4], [-.4, -.4]]) B.limb('metal', [V(x + a, .7, b), V(x + a, .95, b)], .07, .07, '#554438', { seg: 6, rough: 0, ridge: 0, n: 2 });
+      for (let y = 1.6; y < 8.8; y += 1.2) for (const z of [-.33, .33]) B.board('metal', V(x - .3, y - .5, z), V(x + .3, y + .5, z), .12, .05, rust, { wear: .01 });
+      B.board('metal', V(s * 2.85, 7.45, 0), V(s * 2.05, 8.3, 0), .5, .1, rust, { side: V(0, 0, 1), wear: .01 });
+      for (const [dx, z, w, c] of [[.95, .25, .2, '#5a6455'], [1.4, -.15, .13, '#6b5546']]) { const X = x + s * dx; B.limb('paint', [V(X, -.5, z), V(X, 3, z), V(X, 7.4, z), V(X, 9.35, z), V(X - s * .35, 9.75, z), V(X - s * 2, 9.8, z), V(0, 9.8, z)], w, w, c, { seg: 10, rough: .03, ridge: 0, n: 26, shade: damp }); for (const y of [1.2, 4.1, 7]) B.limb('metal', [V(X, y - .08, z), V(X, y, z), V(X, y + .08, z)], w * 1.5, w * 1.5, rust, { seg: 10, rough: .02, ridge: 0, n: 2 }); }
+      const c = V(s * 4.05, 4.9, .62); B.limb('paint', Array.from({ length: 17 }, (_, i) => V(c.x + Math.cos(i / 16 * 6.283) * .38, c.y + Math.sin(i / 16 * 6.283) * .38, c.z)), .045, .045, '#7a3a2e', { seg: 6, rough: .03, ridge: 0, n: 26 }); for (let i = 0; i < 3; i++) B.limb('paint', [V(c.x + Math.cos(i * 1.047) * .38, c.y + Math.sin(i * 1.047) * .38, c.z), V(c.x - Math.cos(i * 1.047) * .38, c.y - Math.sin(i * 1.047) * .38, c.z)], .03, .03, '#7a3a2e', { seg: 5, rough: 0, ridge: 0, n: 2 }); B.limb('metal', [V(c.x, c.y, .2), V(c.x, c.y, .66)], .06, .06, rust, { seg: 6, rough: 0, ridge: 0, n: 2 });
+      B.limb('rubber', [V(s * 2.95, 8.9, .3), V(s * 2.72, 7.6, .42), V(s * 2.85, 6.2, .42), V(s * 2.66, 5.2, .4)], .05, .045, '#2c2b28', { seg: 6, rough: .05, ridge: 0 });
+    });
+    girder(V(-4.4, 8.6, 0), V(4.4, 8.52, 0), V(0, 0, 1)); for (let i = 0; i < 9; i++) if (i !== 5) B.board('paint', V(-3.7 + i * .85, 8.28, .38), V(-3.35 + i * .85, 8.86, .38), .34, .02, i % 2 ? '#26241f' : yel, { wear: .02 });
+    for (const [x, on] of [[-1.1, 0], [1.1, 1]]) for (const z of [.55]) { B.limb('metal', [V(x, 8.9, z), V(x, 8.35, z)], .19, .24, rust, { seg: 9, rough: 0, ridge: 0, n: 2 }); B.lump(on ? 'glow' : 'ice', x, 8.18, z, .3, .4, .3, on ? '#9aa04a' : '#4d5044', { rough: .02, det: 2 }); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; B.limb('metal', [V(x + Math.cos(a) * .22, 8.36, z + Math.sin(a) * .22), V(x + Math.cos(a) * .24, 8.05, z + Math.sin(a) * .24), V(x, 7.88, z)], .016, .016, '#4d4238', { seg: 4, rough: 0, ridge: 0, n: 5 }); } }
+    return ['grass_b', E => { put(E, this_, 'grass_b', 4.6, 0, .9, .6); put(E, this_, 'grass_b', -4.4, 0, .8, .5, 3); }];
+  },
   lodge(B, r) { frame(B, r, '#6c5c4c'); both(s => { for (let i = 0; i < 12; i++) { const a = i / 6 * 6.28 + (i > 5 ? .5 : 0); B.lump('stone', s * 3.1 + Math.cos(a) * .62, .2 + (i > 5 ? .5 : 0), Math.sin(a) * .62, .6 + r() * .35, .5 + r() * .2, .6 + r() * .3, ['#77756f', '#66655f', '#837d72'][i % 3], { rough: .6 }); } B.board('wood', V(s * 3, 5.1, .4), V(s * 3, 5.05, 1.5), .14, .16, '#6d5d4c'); }); return ['lantern_old', E => both(s => { put(E, this_, 'lantern_old', s * 3, 4.0, 1.35, 1); warmGlass(this_.children.at(-1)); })]; },
 };
 // squared old barn timber: two posts, lintel, braces, iron straps
@@ -117,7 +150,7 @@ export function buildArch(E, { label = '', style = 'lodge' } = {}) {
   const group = new THREE.Group(), S = STYLES[style] || STYLES.lodge, r = rng(style.length * 31 + style.charCodeAt(0)), B = new Build(E, 11 + style.length), rest = S(B, r); B.done(group);
   const names = rest.filter(n => typeof n === 'string'), after = rest.at(-1); let gone = false; E.loadEnv(names).then(() => { if (gone) return; this_ = group; after(E); }).catch(() => {});
   // the sign hangs on two chains and moves a little
-  const sign = new THREE.Group(), SB = new Build(E, 5), T = signTex(label, style === 'frost'), top = { woods: 8.75, swamp: 8.5 }[style] || 8.0; sign.position.y = top;
+  const sign = new THREE.Group(), SB = new Build(E, 5), T = signTex(label, style === 'frost'), top = { woods: 8.75, swamp: 8.5, carnival: 8.1, factory: 8.4 }[style] || 8.0; sign.position.y = top;
   const y = 6.62 - top, w = 5.1, h = 2; for (let i = 0; i < 3; i++) SB.board('wood', V(-w / 2 - .06 - r() * .1, y + (i - 1) * h / 3, 0), V(w / 2 + .06 + r() * .1, y + (i - 1) * h / 3 + (r() - .5) * .03, 0), h / 3 - .02, .2, '#5d5044', { side: V(0, 1, 0), wear: .02 });
   both(s => { for (let k = 0, n = Math.ceil((-y - h / 2) / .2); k <= n; k++) { const g = new THREE.TorusGeometry(.085, .026, 5, 8); g.scale(.75, 1.35, 1); if (k % 2) g.rotateY(Math.PI / 2); g.translate(s * 1.9, -k * .19 + .05, 0); SB.add('metal', g, '#4a4038'); } }); SB.done(sign);
   const fm = new THREE.MeshStandardMaterial({ map: T.map, emissiveMap: T.glow, emissive: '#ffffff', emissiveIntensity: .22, roughness: .92 }), fg = new THREE.PlaneGeometry(w, h); for (const s of [1, -1]) { const m = new THREE.Mesh(fg, fm); m.position.set(0, y, s * .125); m.rotation.y = s > 0 ? 0 : Math.PI; m.receiveShadow = true; sign.add(m); } group.add(sign);

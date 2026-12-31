@@ -5,7 +5,7 @@ from mathutils import Matrix, Vector, Quaternion
 from mathutils.kdtree import KDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 SRC = os.path.abspath(os.path.join(ROOT, '..', 'find-proof-art'))
-MATS = 'bark moss skin wetskin bone fur leather cloth sack mud stone ice snow straw wood metal scales feather leaves black eye'.split()
+MATS = 'bark moss skin wetskin bone fur leather cloth sack mud stone ice snow straw wood metal scales feather leaves paint concrete rubber porcelain glow black eye'.split()
 CARDS = ['card_' + k for k in 'hair fur feather moss leaf straw rag needle twig pine fern grass oakleaves corn reed web'.split()]
 try: _A = json.load(open(ROOT + '/assets/mat/cards.json'))      # the engine's atlas layout: root of the strand at the smaller v (glTF)
 except Exception: _A = {'grid': 3, 'cells': {k: [i % 3, i // 3] for i, k in enumerate('hair fur feather moss leaf straw rag needle twig'.split())}}
@@ -155,7 +155,7 @@ class Creature:
                 j = s.order.index(P['bone']); W[:, j] = np.maximum(W[:, j], E[:, i]); T += E[:, i:i + 1] * np.asarray(P['tint'] if P['tint'] is not None else (1, 1, 1)); M[:, mi[P['mat']]] = np.minimum(M[:, mi[P['mat']]], D[:, i])
             T /= E.sum(1)[:, None]; W = smoothw(W, f, 3); mf = M[f].mean(1).argmin(1); m = s.mesh(v, f, W, None, T, n=N, matf=np.array(list(mi))[mf]); m['part'] = q.name; m['cav'] = np.clip(.5 + sample(F, lo, cell, v + N * cell * 4) / (cell * 8), .35, 1)
         for m in s.meshes:
-            if m['mat'] == 'eye': continue
+            if m['mat'] in ('eye', 'glow'): continue
             a = np.ones(len(m['v']))
             if glob:
                 for h, w in ((.03, .5), (.08, .35), (.18, .3)): d = h * s.height; a -= w * np.clip(1 - sample(glob[0], glob[1], glob[2], m['v'] + m['n'] * d) / d, 0, 1) * s.ao
@@ -163,7 +163,7 @@ class Creature:
             a = np.clip(a, .12, 1) * m.get('cav', 1); z = m['v'][:, 2]; dn = fbm(m['v'], 5 / s.height ** .5, s.seed, 3); g = 1 - s.dirt * np.clip(dn * 1.4 + .25 + .5 * np.clip(1 - z / (.25 * s.height), 0, 1), 0, 1); m['col'] = np.clip(m['col'], 0, 1) ** 1.7 * (a * g)[:, None]
         s._docards(); s._anims(); return s.write()
     def _docards(s):
-        body = [m for m in s.meshes if m['mat'] not in ('eye', 'black')]
+        body = [m for m in s.meshes if m['mat'] not in ('eye', 'black', 'glow')]
         for c in s.cardq:
             if c[0] == 'fur':
                 _, kind, on, n, size, where, tint, droop, lift, flow, seg, part = c; idx = [s.order.index(b) for b in on] if on else None; pts = []; ns = []; ws = []; cs = []

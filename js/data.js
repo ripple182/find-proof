@@ -8,6 +8,8 @@ export const ZONES = [
   { id: 'pines', name: 'Deep Pine Woods', color: '#a3b4c6', tip: 'Not every trunk here is a tree.' },
   { id: 'frost', name: 'Frosty Pines', color: '#c9dbe6', tip: 'The tracks stop, but nobody came back.' },
   { id: 'fields', name: 'Hollow Fields', color: '#cda46a', tip: 'Nobody has farmed here for years.' },
+  { id: 'carnival', name: 'Creepy Carnival', color: '#c07a6a', tip: 'The fair closed. The music did not stop.' },
+  { id: 'factory', name: 'Abandoned Waste Factory', color: '#a3b05c', tip: 'They left in a hurry. Something stayed.' },
 ];
 export const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
 export const RARITIES = ['common', 'rare', 'epic', 'legendary', 'secret'];

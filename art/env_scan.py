@@ -1,10 +1,10 @@
 """Blender part of art/env.py: loads Poly Haven models, reduces them, dumps arrays for env.py.
-blender -b --factory-startup -P art/env_scan.py -- <out dir> <part 0|1>"""
+blender -b --factory-startup -P art/env_scan.py -- <out dir> <part 0|1>      ENV_LIST=art/env_list_x.py takes another list"""
 import bpy, sys, os, random, numpy as np, json
 from mathutils import Matrix
 out, part = sys.argv[-2], int(sys.argv[-1]); H = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(H, '..', '..', 'find-proof-art', 'model')
-exec(open(os.path.join(H, 'env_list.py')).read())
+exec(open(os.environ.get('ENV_LIST') or os.path.join(H, 'env_list.py')).read())
 for i, (name, model, nodes, scale, tris, opt) in enumerate(SCANS):
     if i % 2 != part: continue
     try:
