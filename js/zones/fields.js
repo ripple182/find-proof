@@ -96,7 +96,7 @@ function buildScenery() {
   colliders.push({ x: -50, z: 2, r: 4.4 });
   // windmill
   put(38, 24, 0, 1, two(i => two(k => R(cyl(wood, .22, .34, 19, i * 1.7, 9.2, k * 1.7, 5), -k * .115, 0, i * .115))), many(5, i => { const w = 5.2 - i * .85, y = 2 + i * 3.4; return [two(k => box('#92683f', w, .25, .2, 0, y, k * w / 2)), two(k => box('#92683f', .2, .25, w, k * w / 2, y, 0))]; }), cyl('#7f6a86', 1.1, 1.1, 1.6, 0, 19, 0, 8), cone('#a5563f', 1.6, 1.4, 0, 20.4, 0, 8), many(3, i => ball('#9b8a7c', 1.6, .8, 1.6, 3.4 * cos(i * 2 + 1), .3, 3.4 * sin(i * 2 + 1), 6)));
-  colliders.push({ x: 38, z: 24, r: 3.2 });
+  colliders.push({ x: 38, z: 24, r: 3.2, low: true });
   const rotor = at(bake(group(ball('#d9883a', 1.3, 1.3, 1, 0, 0, 0, 8), torus('#b98a5a', 3.4, .12), ...many(8, (i, a) => { const g = group(R(box(i % 2 ? '#f0dfbd' : '#d86b4a', 1.7, 4.6, .15, 0, 4.1, 0), 0, .35, 0), box(wood, .2, 6, .2, 0, 3, -.1)); g.rotation.z = a; return g; }))), 38, 19, 25.7);
   root.add(rotor);
   // scarecrow hill

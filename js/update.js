@@ -10,14 +10,18 @@ async function freshen() {
 // onReady(update): called once when a newer version is out. isIdle(): true while it is safe to update without asking.
 export function watchUpdates({ onReady, isIdle, beforeReload }) {
   let busy = false, told = false, last = 0;
-  const update = async () => { if (busy) return; busy = true; await freshen(); beforeReload(); location.reload(); };
+  const update = async auto => {
+    if (busy) return; busy = true; await freshen();
+    if (auto && !isIdle()) { busy = false; if (!told) { told = true; onReady(() => update()); } return; }   // Play was pressed meanwhile: ask instead
+    beforeReload(); location.reload();
+  };
   const check = async () => {
     if (busy || document.visibilityState !== 'visible' || Date.now() - last < 5000) return; last = Date.now();
     const v = await newest(); if (!v || v === VERSION) return;
     let tried = null; try { tried = sessionStorage.getItem('find-proof-updated-to'); } catch {}
     // On the title screen just take it, once per version, so a slow server can never cause a reload loop.
-    if (isIdle() && tried !== v) { try { sessionStorage.setItem('find-proof-updated-to', v); if (sessionStorage.getItem('find-proof-updated-to') === v) return update(); } catch {} }
-    if (!told) { told = true; onReady(update); }
+    if (isIdle() && tried !== v) { try { sessionStorage.setItem('find-proof-updated-to', v); if (sessionStorage.getItem('find-proof-updated-to') === v) return update(true); } catch {} }
+    if (!told) { told = true; onReady(() => update()); }
   };
   check(); setInterval(check, 60000); document.addEventListener('visibilitychange', check);
 }

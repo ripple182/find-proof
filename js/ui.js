@@ -150,8 +150,9 @@ export function createUI(h = {}) {
     r.knob.style.transform = `translate(${x * R}px,${y * R}px)`; const dead = m < .14; stick.x = dead ? 0 : x; stick.y = dead ? 0 : y;
   };
   const joyEnd = e => { if (e && e.pointerId !== joyId) return; joyId = null; stick.x = stick.y = 0; stick.active = false; r.knob.style.transform = ''; r.joy.classList.remove('on'); };
-  r.joy.addEventListener('pointerdown', e => { if (joyId !== null) return; e.preventDefault(); joyId = e.pointerId; try { r.joy.setPointerCapture(joyId); } catch {} stick.active = true; r.joy.classList.add('on'); joyMove(e); });
-  r.joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+  const joyStart = e => { if (joyId !== null) return; e.preventDefault(); joyId = e.pointerId; try { r.joy.setPointerCapture(joyId); } catch {} stick.active = true; r.joy.classList.add('on'); joyMove(e); };
+  r.joy.addEventListener('pointerdown', joyStart);
+  r.joy.addEventListener('pointermove', e => { if (joyId === null && e.buttons && !panel) joyStart(e); else if (e.pointerId === joyId) joyMove(e); });   // a thumb that never left takes the stick again
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) r.joy.addEventListener(t, joyEnd);
   addEventListener('blur', () => joyEnd());
 
@@ -170,12 +171,21 @@ export function createUI(h = {}) {
     zoom: d => { zoom = d.id; paintZoom(); }, unzoom: () => { zoom = null; paintZoom(); },
   };
   // Buttons used while walking react on touch down: a second finger does not always make a click.
+  // All other buttons act when the finger lifts on them; a finger that moved was scrolling.
+  const press = new Map();
+  root.addEventListener('pointerup', e => {
+    const p = press.get(e.pointerId); press.delete(e.pointerId); if (!p || !p.a.isConnected || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
+    if (p.a === r.scrim) open(null); else if (!p.a.disabled) ACT[p.a.dataset.a](p.a.dataset);
+  });
+  root.addEventListener('pointercancel', e => press.delete(e.pointerId));
   root.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') { const a = e.target === r.scrim ? r.scrim : e.target.closest('[data-a]'); if (a) press.set(e.pointerId, { a, x: e.clientX, y: e.clientY }); }
     e.stopPropagation(); const b = e.target.closest('[data-now]'); if (!b || b.disabled || (e.pointerType === 'mouse' && e.button)) return;
     e.preventDefault(); ACT[b.dataset.now](b.dataset);
   });
   root.addEventListener('click', e => {
     const n = e.target.closest('[data-now]'); if (n) { if (e.detail === 0) ACT[n.dataset.now](n.dataset); n.blur(); return; }
+    if (e.pointerType === 'touch') return;   // done on pointerup
     if (panel && performance.now() - openedAt < 300) return;   // the tap that opened the panel
     if (e.target === r.scrim) return open(null);
     const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset);
@@ -263,7 +273,7 @@ export function createUI(h = {}) {
 
   // ---------- state ----------
   const paintMute = () => { if (ch(r.mute, 'm', !!S.muted)) { r.mute.firstElementChild.innerHTML = S.muted ? ICON.mute : ICON.sound; r.mute.setAttribute('aria-pressed', !!S.muted); } };
-  const pins = [];
+  const pins = [], HOME = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 3 16h4v11h18V16h4z" fill="#fff" stroke="#2a1b10" stroke-width="2.6" stroke-linejoin="round"/><path d="M13 27v-8h6v8z" fill="#e2574c" stroke="#2a1b10" stroke-width="2.2"/></svg>';
   function set(next) {
     S = { ...S, ...next }; S.bag ||= []; S.album ||= {}; S.levels ||= {}; S.flasks ||= {}; S.active ||= {};
     let found = 0; for (const k in S.album) if (BY_ID[k]) found++;
@@ -280,7 +290,7 @@ export function createUI(h = {}) {
     const A = S.arrows || [];
     for (let i = 0; i < Math.max(A.length, pins.length); i++) {
       if (!pins[i]) pins[i] = r.arrows.appendChild(el('<i></i>'));
-      const a = A[i]; show(pins[i], !!a); if (!a) continue;
+      const a = A[i]; show(pins[i], !!a); if (!a) continue; if (ch(pins[i], 'home', !!a.home)) { pins[i].className = a.home ? 'home' : ''; pins[i].innerHTML = a.home ? HOME : ''; }
       css(pins[i], 'left', (a.x * 100).toFixed(1) + '%'); css(pins[i], 'top', (a.y * 100).toFixed(1) + '%'); css(pins[i], '--ac', a.color || '#6fe3c1');
     }
     if (panel) paintPanel();

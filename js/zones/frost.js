@@ -133,7 +133,7 @@ function buildScenery() {
   const tree = (k, x, z, s) => { const q = k + '_' + ((Math.atan2(x, z) / (PI * 2) + .5) * 5 | 0) % 5; if (!inst.has(q)) inst.set(q, []); dm.position.set(x, 0, z); dm.rotation.set(0, r() * 6.3, 0); dm.scale.set(s, s * rnd(.9, 1.2), s); dm.updateMatrix(); inst.get(q).push(dm.matrix.clone()); };
   for (let i = 0; i < 300; i++) { const a = i / 300 * PI * 2 * 3, d = 84 + (i / 100 | 0) * 9 + r() * 5; if (Math.hypot(sin(a) * d, cos(a) * d - 76) < 15) continue; tree(r() * 2.6 | 0, sin(a + r() * .05) * d, cos(a + r() * .05) * d, rnd(1.5, 2.3)); }
   const spots = [], free = (x, z, pd, gap) => Math.hypot(x, z) < 78 && pathD(x, z) > pd && KEEP.every(k => Math.hypot(x - k[0], z - k[1]) > k[2]) && spots.every(s => Math.hypot(x - s[0], z - s[1]) > gap);
-  for (let i = 0; i < 1500 && spots.length < 92; i++) { const x = rnd(-78, 78), z = rnd(-78, 78); if (!free(x, z, 5, 6.4)) continue; spots.push([x, z]); const s = rnd(.9, 1.55); tree(r() * 3 | 0, x, z, s); col(x, z, .8); }
+  for (let i = 0; i < 1500 && spots.length < 92; i++) { const x = rnd(-78, 78), z = rnd(-78, 78); if (!free(x, z, 5, 6.4)) continue; spots.push([x, z]); const s = rnd(.9, 1.55); tree(r() * 3 | 0, x, z, s); col(x, z, 1.35 * s); }
   for (const [q, list] of inst) { const m = V[+q[0]], im = new THREE.InstancedMesh(m.geometry, m.material, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); root.add(im); }
 
   // Hills and mountains behind the trees.

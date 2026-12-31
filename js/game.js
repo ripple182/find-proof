@@ -24,13 +24,15 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retu
     G.coins = Math.max(0, +s.coins || 0); G.muted = !!s.muted; G.bonus = s.bonus || {}; G.tips = s.tips || {};
     for (const k in G.levels) G.levels[k] = clamp(s.levels?.[k] | 0, 0, GEAR[k].levels.length - 1);
     for (const k in G.flasks) { G.flasks[k] = clamp(s.flasks?.[k] | 0, 0, D.FLASK_MAX); G.active[k] = clamp(+s.active?.[k] || 0, 0, 600); }
-    for (const id in s.album || {}) if (ANOMALY[id]) G.album[id] = { stars: s.album[id].stars | 0, n: s.album[id].n | 0, img: read(`${KEY}:img:${id}`) || undefined };
+    for (const id in s.album || {}) if (ANOMALY[id] && s.album[id]) G.album[id] = { stars: s.album[id].stars | 0, n: s.album[id].n | 0, img: read(`${KEY}:img:${id}`) || undefined };
   }
   const b = read(KEY + ':bag'); if (Array.isArray(b)) G.bag = b.filter(p => ANOMALY[p?.id] && p.price > 0);
 }
-const save = () => write(KEY, { coins: G.coins, levels: G.levels, flasks: G.flasks, active: G.active, bonus: G.bonus, tips: G.tips, muted: G.muted, album: Object.fromEntries(Object.entries(G.album).map(([k, a]) => [k, { stars: a.stars, n: a.n }])) });
+// Two windows can be open (browser tab and installed app): only the newest one may write the save.
+const me = Math.random(); write(KEY + ':owner', me); const stale = () => { const o = read(KEY + ':owner'); return o !== null && o !== me; };
+const save = () => !stale() && write(KEY, { coins: G.coins, levels: G.levels, flasks: G.flasks, active: G.active, bonus: G.bonus, tips: G.tips, muted: G.muted, album: Object.fromEntries(Object.entries(G.album).map(([k, a]) => [k, { stars: a.stars, n: a.n }])) });
 // If storage is full the photos in the bag are kept without their pictures.
-const saveBag = () => write(KEY + ':bag', G.bag) || write(KEY + ':bag', G.bag.map(({ img, ...p }) => p));
+const saveBag = () => stale() || write(KEY + ':bag', G.bag) || write(KEY + ':bag', G.bag.map(({ img, ...p }) => p));
 const lv = k => GEAR[k].levels[G.levels[k]], cap = () => lv('backpack').v;
 
 // ---------- stage ----------
@@ -141,8 +143,8 @@ const v = new THREE.Vector3(), fwd = new THREE.Vector3(), shotCv = document.crea
 // Is something big between the player and x,z?
 function hidden(x, z, own) {
   const dx = x - P.x, dz = z - P.z, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
-  for (const c of place.circles) { if (c.r < 1.3) continue; const cx = c.x - P.x, cz = c.z - P.z, k = cx * ux + cz * uz; if (k > 0 && k < len - own && Math.abs(cx * uz - cz * ux) < c.r * .75) return true; }
-  for (const b of place.boxes) for (let i = 1; i < 10; i++) { const k = i / 10 * (len - own); if (Math.abs(P.x + ux * k - b.x) < b.w / 2 && Math.abs(P.z + uz * k - b.z) < b.d / 2) return true; }
+  for (const c of place.circles) { if (c.low || c.r < 2) continue; const cx = c.x - P.x, cz = c.z - P.z, k = cx * ux + cz * uz; if (k > 0 && k < len - own && Math.abs(cx * uz - cz * ux) < c.r * .75) return true; }
+  for (const b of place.boxes) if (Math.min(b.w, b.d) >= .6) for (let i = 1; i < 10; i++) { const k = i / 10 * (len - own); if (Math.abs(P.x + ux * k - b.x) < b.w / 2 && Math.abs(P.z + uz * k - b.z) < b.d / 2) return true; }
   return false;
 }
 const target = { b: null, k: 0, d: 0, state: 'off' };
@@ -204,7 +206,7 @@ function sell() {
   tip('album', 'Every new photo stays in your scrapbook.', 1800);
 }
 function drink(id) {
-  if (!started || !G.flasks[id]) return; G.flasks[id]--; G.active[id] = FLASKS[id].secs; audio.play('drink'); ui.toast(FLASKS[id].desc, 'good'); save(); push();
+  if (!started || !G.flasks[id]) return; G.flasks[id]--; G.active[id] = Math.min(600, G.active[id] + FLASKS[id].secs); audio.play('drink'); ui.toast(FLASKS[id].desc, 'good'); save(); push();
 }
 let prompt = null;
 function findPrompt() {
@@ -225,12 +227,16 @@ function push() {
   S.started = started; S.coins = G.coins; S.zone = place?.id || 'lodge'; S.zoneName = S.zone === 'lodge' ? 'Ranger Lodge' : ZONE[S.zone].name; S.bag = G.bag; S.cap = cap(); S.prompt = prompt; S.muted = G.muted; ui.set(S);
 }
 function arrows() {
-  S.arrows = []; if (!(G.active.owl > 0) || place.id === 'lodge') return;
-  for (const b of place.beings) { if (b.taken) continue; v.set(b.x, b.a.height * .6, b.z).project(cam); let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -1; const m = Math.abs(x) || .01; if (m < 1) x = x / m; } S.arrows.push({ x: clamp(x * .5 + .5, .03, .97), y: clamp(.5 - y * .5, .08, .92), color: RARITY[b.a.rarity].color }); }
+  S.arrows = []; if (place.id === 'lodge') return; const gate = place.gates[0];
+  if (G.bag.length >= cap() || Math.hypot(P.x - gate.x, P.z - gate.z) > 40) mark(gate.x, 5, gate.z, '#ffffff', true);   // the way home
+  if (G.active.owl > 0) for (const b of place.beings) if (!b.taken) mark(b.x, b.a.height * .6, b.z, RARITY[b.a.rarity].color);
+}
+function mark(px, py, pz, color, home) {
+  v.set(px, py, pz).project(cam); let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -1; const m = Math.abs(x) || .01; if (m < 1) x = x / m; } S.arrows.push({ x: clamp(x * .5 + .5, .03, .97), y: clamp(.5 - y * .5, home ? .16 : .08, .92), color, home });
 }
 
 // ---------- input ----------
-const keys = new Set(); let look = null;
+const keys = new Set(), look = new Map();   // look: every finger on the picture, so a resting thumb does not block the other
 addEventListener('keydown', e => {
   if (e.repeat || !started) return; const typing = e.target instanceof Element && e.target.closest('button,input') && (e.code === 'Space' || e.code === 'Enter'); if (typing && ui.panel) return;
   keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); shutter(); } if (e.code === 'KeyE') interact();
@@ -241,15 +247,15 @@ const turn = (dx, dy, k) => { P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k,
 cv.addEventListener('pointerdown', e => {
   if (!started || ui.panel) return;
   if (e.pointerType === 'mouse') { if (document.pointerLockElement === cv) { if (e.button === 0) shutter(); return; } try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} }
-  if (look) return; look = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch {}
+  look.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch {}
 });
 cv.addEventListener('pointermove', e => {
-  if (document.pointerLockElement === cv) { turn(e.movementX, e.movementY, .0024); return; } if (!look || look.id !== e.pointerId) return;
-  turn(e.clientX - look.x, e.clientY - look.y, 3.4 / Math.max(700, innerWidth)); look.x = e.clientX; look.y = e.clientY;
+  if (document.pointerLockElement === cv) { turn(e.movementX, e.movementY, .0024); return; } const l = look.get(e.pointerId); if (!l) return;
+  if (!ui.panel) turn(e.clientX - l.x, e.clientY - l.y, 3.4 / Math.max(700, innerWidth)); l.x = e.clientX; l.y = e.clientY;
 });
-for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (look?.id === e.pointerId) look = null; });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => look.delete(e.pointerId));
 const stayAwake = () => { if (started && document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); };
-document.addEventListener('visibilitychange', () => { stayAwake(); if (document.hidden) save(); }); addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && stale()) return location.reload(); stayAwake(); if (document.hidden) save(); }); addEventListener('pagehide', save);
 
 // ---------- loop ----------
 let bob = 0;
@@ -259,7 +265,10 @@ function walk(dt) {
   if (on('KeyD')) x += 1; if (on('KeyA')) x -= 1; if (on('KeyS', 'ArrowDown')) y += 1; if (on('KeyW', 'ArrowUp')) y -= 1; if (on('ArrowLeft')) P.yaw += dt * 2; if (on('ArrowRight')) P.yaw -= dt * 2;
   const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; } if (ui.panel || moving || !started) x = y = 0;
   const max = lv('boots').v * (G.active.cocoa > 0 ? 1.6 : 1), s = Math.sin(P.yaw), c = Math.cos(P.yaw), want = Math.hypot(x, y) * max; P.speed += (want - P.speed) * Math.min(1, dt * 10);
-  if (want > .05) { P.x += (x * c + y * s) * max * dt; P.z += (y * c - x * s) * max * dt; pushOut(P, .9); }
+  if (want > .05) {
+    const k = Math.ceil(want * dt / .4); for (let i = 0; i < k; i++) { P.x += (x * c + y * s) * max * dt / k; P.z += (y * c - x * s) * max * dt / k; pushOut(P, .9); }   // small steps, so fast boots never pass a wall
+    for (const b of place.beings) { if (b.taken) continue; const dx = P.x - b.x, dz = P.z - b.z, R = .9 + Math.min(3.5, b.m) * .85, q = dx * dx + dz * dz; if (q < R * R) { const d = Math.sqrt(q) || .001; P.x = b.x + dx / d * R; P.z = b.z + dz / d * R; } } pushOut(P, .9);
+  }
   const was = Math.floor(bob / Math.PI); if (P.speed > .4) bob += dt * (3.6 + P.speed * .5); if (Math.floor(bob / Math.PI) !== was) audio.play('step', { zone: place.id });
   if (!moving && started) for (const a of place.gates) { const dx = P.x - a.x, dz = P.z - a.z, lx = dx * Math.cos(a.ry) - dz * Math.sin(a.ry), lz = dx * Math.sin(a.ry) + dz * Math.cos(a.ry); if (Math.abs(lx) < 2.7 && Math.abs(lz) < 1.1) { travel(a.zone); break; } }
 }

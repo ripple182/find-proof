@@ -105,7 +105,7 @@ function buildScenery() {
 
   // 8 moon pond with a small jetty, 9 balancing stones
   const pd = [disc(glow('#3d8fd6', .35), 8, 0, .1, 0, 24), disc(glow('#fff2c0', .6), 1.8, -2.5, .14, 1.5, 18), ...ring(22, (a, i) => rock(i % 2 ? '#7286a6' : '#8ea2bf', 1.6, 1, 1.5, cos(a) * 8.2, .2, sin(a) * 8.2)), ...ring(14, (a, i) => limb('#4c9a86', [cos(a) * 6.8, 0, sin(a) * 6.8], [cos(a) * 7 + .2, 1.8 + i % 3 * .5, sin(a) * 7], .08, .03, 3)), box('#a5806c', 5, .25, 2.2, -8, .75, 0), ...[-10, -6].flatMap(x => [-1, 1].map(z => cyl(W, .16, .16, 1.5, x, .7, z, 5))), ...[[2, -3], [4, 2], [-1, -5]].map(([x, z]) => disc('#5fb58e', 1, x, .16, z, 9))];
-  put(at(bake(group(...pd)), 58, 0, 5)); col(58, 5, 8.6);
+  put(at(bake(group(...pd)), 58, 0, 5)); colliders.push({ x: 58, z: 5, r: 8.6, low: true });
   put(at(bake(group(rock('#6f83a6', 7, 5, 6, 0, 1.6, 0), rock('#8ea2bf', 5, 3.6, 4.6, .4, 5, 0), rock('#647896', 3.8, 3, 3.6, -.3, 7.8, .2), rock('#9fb2cd', 2.4, 2, 2.4, .3, 10, 0), rock('#7286a6', 1.2, 1.2, 1.2, .1, 11.5, 0), ...ring(10, (a, i) => group(cyl('#e9e2ff', .12, .18, .8, cos(a) * 5, .4, sin(a) * 5, 5), cone(glow('#7fd0ff', .55), .5, .5, cos(a) * 5, .95, sin(a) * 5, 7))))), 12, 0, -60)); col(12, -60, 3.4);
 
   // moonlight shafts

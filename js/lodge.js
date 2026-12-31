@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { box, ball, rock, cone, cyl, torus, disc, group, at, rng, mat, bake } from './kit.js';
 import { ZONES } from './data.js';
-import { buildArch, beam, canvasTex, fitText } from './arch.js';
+import { beam, canvasTex, fitText } from './arch.js';
 
 export const LODGE_LOOK = { sky: '#f3b67c', fog: ['#eeb483', 50, 150], hemi: ['#ffe9cc', '#7d7350', 1.75], sun: ['#ffcf8f', 1.7, [-28, 34, 16]] };
 
@@ -101,7 +101,7 @@ export function buildLodge() {
   // ---- arches: left to right as you look out of the door
   const arches = [58, 29, 0, -29, -58].map((deg, i) => { const a = deg * Math.PI / 180, x = Math.sin(a) * 34, z = Math.cos(a) * 34; return { zone: ZONES[i].id, x, z, ry: Math.atan2(DOOR[0] - x, DOOR[1] - z) }; });
   arches.forEach((a, i) => {
-    const m = buildArch({ label: ZONES[i].name, color: ZONES[i].color, style: a.zone }); at(m.group, a.x, 0, a.z, a.ry); out.add(m.group); ticks.push(m.update);
+    // game.js draws the arches
     for (const s of [-1, 1]) for (const k of [3.3, 4.6]) solid(a.x + Math.cos(a.ry) * k * s, a.z - Math.sin(a.ry) * k * s, .8);
   });
   const nearPath = (x, z, w) => arches.some(a => { const dx = a.x - DOOR[0], dz = a.z - DOOR[1], l2 = dx * dx + dz * dz, k = Math.max(0, Math.min(1.1, ((x - DOOR[0]) * dx + (z - DOOR[1]) * dz) / l2)); return Math.hypot(x - DOOR[0] - dx * k, z - DOOR[1] - dz * k) < w; });

@@ -127,7 +127,7 @@ function buildScenery() {
   // 2. mushroom ring
   for (let i = 0; i < 10; i++) {
     const a = i / 10 * PI * 2, x = -42 + C(a) * 9, z = 51 + S(a) * 9, h = 2.2 + (i * 7 % 5) * .55, w = 1.5 + (i * 3 % 4) * .28, c = i % 2 ? '#e2574c' : '#c9478a';
-    put(group(cyl('#efe6cf', .35, .55, h, 0, h / 2, 0, 8), cyl('#d8caa9', .8, .45, .25, 0, h * .7, 0, 8), ball(c, w * 2, w * 1.4, w * 2, 0, h + .1, 0, 10), cyl('#f5ead2', w * .86, w * .5, .35, 0, h - .12, 0, 10)), x, z); colliders.push({ x, z, r: .75 });
+    put(group(cyl('#efe6cf', .35, .55, h, 0, h / 2, 0, 8), cyl('#d8caa9', .8, .45, .25, 0, h * .7, 0, 8), ball(c, w * 2, w * 1.4, w * 2, 0, h + .1, 0, 10), cyl('#f5ead2', w * .86, w * .5, .35, 0, h - .12, 0, 10)), x, z); colliders.push({ x, z, r: Math.max(.75, w - .75) });
     for (let k = 0; k < 5; k++) { const q = k * 1.26 + i; lit(ball(cy, 1, 1, 1, 0, 0, 0, 6), x + C(q) * w * .74, h + .1 + w * .45, z + S(q) * w * .74, .34); }
   }
   put(disc('#4fae7c', 7, 0, .035, 0, 18), -42, 51);
@@ -160,7 +160,7 @@ function buildScenery() {
     put(g, x, z, -a + PI / 2); colliders.push({ x, z, r: 1.25 });
     const m = new THREE.Group(), u = glow('#6fe0ff', .9); for (const s of [-1, 1]) m.add(R(box(u, .16, 1, .06, -.2, h * .62, s * .78), 0, 0, .5), R(box(u, .16, 1, .06, .25, h * .62, s * .78), 0, 0, -.5), box(u, .7, .16, .06, 0, h * .4, s * .78)); at(m, x, 0, z, -a + PI / 2); lights.add(m);
   }
-  put(group(cyl('#8b9a9c', 2.4, 2.8, .5, 0, .25, 0, 9)), -48, -30); lit(torus(glow('#6fe0ff', .9), 1.5, .12), -48, .53, -30); lights.children.at(-1).rotation.x = PI / 2; lights.children.at(-1).scale.setScalar(1.5); colliders.push({ x: -48, z: -30, r: 2.6 });
+  put(group(cyl('#8b9a9c', 2.4, 2.8, .5, 0, .25, 0, 9)), -48, -30); lit(torus(glow('#6fe0ff', .9), 1.5, .12), -48, .53, -30); lights.children.at(-1).rotation.x = PI / 2; lights.children.at(-1).scale.setScalar(1.5); colliders.push({ x: -48, z: -30, r: 2.6, low: true });
   // 6. fallen log tunnel, along x
   {
     const g = new THREE.Group();

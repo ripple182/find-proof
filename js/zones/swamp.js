@@ -54,7 +54,7 @@ function buildScenery() {
   const water = mat('#1c4f48', { rough: .35, emissive: '#12403a', ei: .5 }), pad = (x, z, s) => { const a = r() * 6; flat.add(R(at(cyl(r() < .5 ? '#7cc45a' : '#5dab52', s, s, .08, 0, 0, 0, 9), x, .08 + r() * .06, z, 0, 1), 0, a, 0)); flat.children.at(-1).scale.set(s, .08, s); if (r() < .3) for (let i = 0; i < 5; i++) flat.add(R(ball(i % 2 ? '#ffd3ea' : '#ff9fcf', .16, .5, .3, x + cos(i * 1.26) * .22, .34, z + sin(i * 1.26) * .22, 5), sin(i * 1.26) * .6, 0, -cos(i * 1.26) * .6)); };
   POOLS.forEach(([x, z, s], i) => {
     for (let k = 0; k < 4; k++) { const a = k * 1.57 + i, d = k ? s * .22 : 0, q = k ? s * .82 : s; flat.add(disc('#38543f', q + .9, x + cos(a) * d, .03, z + sin(a) * d, 24), disc(water, q, x + cos(a) * d, .06, z + sin(a) * d, 24)); }
-    colliders.push({ x, z, r: s * .86 });
+    colliders.push({ x, z, r: s * .86, low: true });
     for (let k = 0; k < s * 1.6; k++) { const a = r() * 6.28, d = s * (.35 + r() * .6); pad(x + cos(a) * d, z + sin(a) * d, .5 + r() * .7); }
     for (let k = 0; k < s * 2.2; k++) { const a = r() * 6.28, d = s * (.96 + r() * .14), h = 1.6 + r() * 1.8, X = x + cos(a) * d, Z = z + sin(a) * d; if (walk.some(p => Math.hypot(X - p.x, Z - p.z) < 2.6)) continue; add(seg('#6d9a4c', [X, 0, Z], [X + r() * .3, h, Z + r() * .3], .05, .04, 3), X, Z); add(cyl('#7a4b2c', .12, .12, .6, X + .15, h, Z + .15, 5), X, Z); }
   });
@@ -117,7 +117,7 @@ function buildScenery() {
   mist.frustumCulled = bub.frustumCulled = fly.frustumCulled = false; root.add(mist, bub, fly);
   const ms = [...Array(26)].map(() => [(r() - .5) * 140, (r() - .5) * 140, 16 + r() * 16, .5 + r() * .9, r() * 6]), bs = [...Array(36)].map((_, i) => { const p = POOLS[i % POOLS.length], a = r() * 6.28, d = r() * p[2] * .8; return [p[0] + cos(a) * d, p[1] + sin(a) * d, .2 + r() * .5, r()]; }), fs = [...Array(60)].map(() => [(r() - .5) * 130, (r() - .5) * 130, 1 + r() * 3, r() * 6]);
   const M = new THREE.Matrix4(); const put = (m, i, x, y, z, s, sy = s) => { M.makeScale(s, sy, s).setPosition(x, y, z); m.setMatrixAt(i, M); };
-  return { group: root, colliders: colliders.map(({ x, z, r }) => ({ x, z, r })), boxes, update(dt, t) {
+  return { group: root, colliders: colliders.map(({ x, z, r, low }) => ({ x, z, r, low })), boxes, update(dt, t) {
     for (let i = 0; i < 26; i++) { const m = ms[i]; put(mist, i, m[0] + sin(t * .07 + m[4]) * 9, m[3], m[1] + cos(t * .05 + m[4]) * 9, m[2]); }
     for (let i = 0; i < 36; i++) { const b = bs[i], k = (t * .16 + b[3]) % 1, s = b[2] * Math.min(1, k * 4) * (k > .96 ? 0 : 1); put(bub, i, b[0] + sin(t + i) * .15, .1 + k * k * 3.4, b[1], s); }
     for (let i = 0; i < 60; i++) { const f = fs[i]; put(fly, i, f[0] + sin(t * .4 + f[3]) * 2.5, f[2] + sin(t * .9 + f[3] * 2) * .5, f[1] + cos(t * .33 + f[3]) * 2.5, .5 + abs(sin(t * 1.4 + f[3])) * .9); }
