@@ -5,7 +5,7 @@ from mathutils import Matrix, Vector, Quaternion
 from mathutils.kdtree import KDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 SRC = os.path.abspath(os.path.join(ROOT, '..', 'find-proof-art'))
-MATS = 'bark moss skin wetskin bone fur leather cloth sack mud stone ice snow straw wood metal scales feather leaves paint concrete rubber porcelain glow black eye'.split()
+MATS = 'bark moss skin wetskin bone fur leather cloth sack mud stone ice snow straw wood metal scales feather leaves paint concrete rubber porcelain paper carpet glow black eye'.split()
 CARDS = ['card_' + k for k in 'hair fur feather moss leaf straw rag needle twig pine fern grass oakleaves corn reed web'.split()]
 try: _A = json.load(open(ROOT + '/assets/mat/cards.json'))      # the engine's atlas layout: root of the strand at the smaller v (glTF)
 except Exception: _A = {'grid': 3, 'cells': {k: [i % 3, i // 3] for i, k in enumerate('hair fur feather moss leaf straw rag needle twig'.split())}}

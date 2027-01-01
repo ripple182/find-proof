@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as D from './data.js';
 import { PACKS, ANOMALY, CATALOG } from './zones/index.js';
 import { buildArch } from './arch.js';
+import { buildStairs, openBunker } from './bunker.js';
 import lodgePack from './lodge.js';
 import { buildHands } from './hands.js';
 import { createUI } from './ui.js';
@@ -43,31 +44,34 @@ const loadBox = document.createElement('div'); loadBox.id = 'loading'; loadBox.i
 const loading = (text, k = 0) => { loadBox.classList.toggle('on', text !== null); if (text !== null) { loadBox.firstChild.textContent = text; loadBox.querySelector('u').style.width = Math.round(k * 100) + '%'; } };
 
 // ---------- places ----------
+lodgePack.sound = (n, o) => audio.play(n, o);
 const P = { x: 0, z: 0, yaw: 0, pitch: 0, walk: 0, speed: 0 };
-let place = null, lodge = null, started = false, moving = false, time = 0;   // moving: walking through an arch
+let place = null, lodge = null, started = false, moving = false, time = 0, dive = null;   // moving: walking through an arch. dive: on the stairs of the bunker
 const POST = 3;   // half the arch width, where its posts stand
 const archCircles = (x, z, ry) => [-1, 1].map(s => ({ x: x + Math.cos(ry) * POST * s, z: z - Math.sin(ry) * POST * s, r: .75 }));
-const gates = list => list.map(a => { const m = buildArch(E, { label: a.zone === 'lodge' ? 'Ranger Lodge' : ZONE[a.zone].name, style: a.zone }); m.group.position.set(a.x, E.height(a.x, a.z), a.z); m.group.rotation.y = a.ry; return { ...a, m }; });
+const gates = list => list.map(a => { const m = (a.stairs ? buildStairs : buildArch)(E, { label: a.zone === 'lodge' ? 'Ranger Lodge' : ZONE[a.zone].name, style: a.zone }); m.group.position.set(a.x, E.height(a.x, a.z), a.z); m.group.rotation.y = a.ry; return { ...a, m }; });
 // Loads and builds a place. Everything of the old one is thrown away first: tablets have little memory.
 async function enter(id, from) {
-  if (place) { place.beings.forEach(b => { scene.remove(b.g); b.c.dispose?.(); }); place.gates.forEach(a => a.m.dispose?.()); scene.remove(place.group); place.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.geometry.userData.shared) o.geometry.dispose(); }); E.clearZone(); }
+  dive = null; if (id === 'rooms') openBunker();   // whoever was below finds the door open
+  if (place) { place.beings.forEach(b => { scene.remove(b.g); b.c.dispose?.(); }); place.gates.forEach(a => a.m.dispose?.()); place.l.bunker?.dispose(); scene.remove(place.group); place.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.geometry.userData.shared) o.geometry.dispose(); }); E.clearZone(); }
   const isLodge = id === 'lodge', pack = isLodge ? lodgePack : PACKS[id], name = isLodge ? 'Ranger Lodge' : ZONE[id].name; loading(name, .05);
   await E.ready; await E.loadEnv(pack.env || []); loading(name, .35);
   let first = []; if (isLodge) await E.loadCreatures(['ranger-bob']); else { first = firstOnes(id); await E.loadCreatures(first.map(a => a.id), (n, all) => loading(name, .35 + n / all * .55)); }
-  E.setLook({ ...pack.look, exposure: (pack.look.exposure || 1) * (isLodge ? 1.2 : 1.4) }); if (pack.look.ground) { E.ground(pack.look.ground); await E.ready; } const b = pack.build(E), g = new THREE.Group(), list = gates(isLodge ? b.arches : [{ zone: 'lodge', x: 0, z: 76, ry: Math.PI }]); if (b.group) g.add(b.group); list.forEach(a => g.add(a.m.group)); scene.add(g);
-  place = { id, l: b, group: g, gates: list, radius: isLodge ? 45 : ZONE_R - 1, circles: [...(b.circles || []), ...list.flatMap(a => archCircles(a.x, a.z, a.ry))], boxes: b.boxes || [], update: b.update, beings: [], spawnT: 0 };
+  E.setLook({ ...pack.look, exposure: (pack.look.exposure || 1) * (isLodge ? 1.2 : 1.4) }); if (pack.look.ground) { E.ground(pack.look.ground); await E.ready; } const b = pack.build(E), g = new THREE.Group(), list = gates(isLodge ? b.arches : [{ zone: 'lodge', x: 0, z: 76, ry: Math.PI, stairs: (pack.home || pack.look.home) === 'stairs' }]); if (b.group) g.add(b.group); list.forEach(a => g.add(a.m.group)); scene.add(g);
+  place = { id, l: b, group: g, gates: list, radius: isLodge ? 45 : ZONE_R - 1, circles: [...(b.circles || []), ...list.flatMap(a => a.stairs ? [] : archCircles(a.x, a.z, a.ry))], boxes: [...(b.boxes || []), ...list.flatMap(a => (a.m.boxes || []).map(q => ({ x: a.x + Math.cos(a.ry) * q.lx + Math.sin(a.ry) * q.lz, z: a.z - Math.sin(a.ry) * q.lx + Math.cos(a.ry) * q.lz, w: q.w, d: q.d, ry: a.ry + (q.a || 0) })))], indoor: !!pack.look.indoor, update: b.update, beings: [], spawnT: 0 };
   if (isLodge) {
     lodge = place; const a = from && list.find(g => g.zone === from), s = b.spawn;
-    if (a) { const dx = -a.x, dz = -a.z, d = Math.hypot(dx, dz); P.x = a.x + dx / d * 5; P.z = a.z + dz / d * 5; P.yaw = Math.atan2(P.x, P.z + 6); } else { P.x = s.x; P.z = s.z; P.yaw = s.yaw || 0; }
+    if (from === 'rooms') { const q = b.bunker.at(0, 4.6); P.x = q.x; P.z = q.z; P.yaw = b.bunker.ry + Math.PI; }   // out of the bunker, the clearing ahead
+    else if (a) { const dx = -a.x, dz = -a.z, d = Math.hypot(dx, dz); P.x = a.x + dx / d * 5; P.z = a.z + dz / d * 5; P.yaw = Math.atan2(P.x, P.z + 6); } else { P.x = s.x; P.z = s.z; P.yaw = s.yaw || 0; }
   } else { P.x = 0; P.z = 68; P.yaw = 0; first.forEach((a, i) => spawn(i === 0, a)); const rest = PACKS[id].anomalies.filter(a => !E.has(a.id)).map(a => a.id); setTimeout(() => place.id === id && E.loadCreatures(rest), 4000); }
-  P.pitch = 0; P.speed = 0; E.lantern.on = !isLodge; audio.music(id); placeCam(); E.update(.016, time, cam.position); renderer.compile(scene, cam); E.render(); loading(null);
+  P.pitch = 0; P.speed = 0; E.lantern.on = !isLodge; E.lantern.near = 99; audio.music(id); placeCam(); E.update(.016, time, cam.position); renderer.compile(scene, cam); E.render(); loading(null);
 }
 function travel(id) {
-  if (moving) return; moving = true; const from = place.id; audio.play('enter'); ui.close(); ui.fade(true);
+  if (moving) return; moving = true; const from = place.id; audio.play(from === 'rooms' ? 'climb' : 'enter'); ui.close(); ui.fade(true);
   setTimeout(async () => {
     try { await enter(id, from); } catch (e) { console.error(e); loading(null); } last = performance.now(); push(); ui.fade(false); setTimeout(() => { moving = false; }, 250);
     if (id === 'lodge') { ui.banner('Ranger Lodge', G.bag.length ? 'Sell your photos to Ranger Bob' : 'You are safe here', '#d9b36a'); place.l.wave?.(); }
-    else { ui.banner(ZONE[id].name, 'You entered the ' + ZONE[id].name, ZONE[id].color); tip('zone', 'Something is out there. Take its photo.', 3200); }
+    else { ui.banner(ZONE[id].name, (id === 'rooms' ? 'You entered ' : 'You entered the ') + ZONE[id].name, ZONE[id].color); tip('zone', 'Something is out there. Take its photo.', 3200); }
     save();
   }, 400);
 }
@@ -80,7 +84,8 @@ function pick(zone = place.id, alive = new Set(place.beings.map(b => b.a.id)), l
   let r = Math.random() * w.reduce((s, v) => s + v, 0); for (let i = 0; i < list.length; i++) if ((r -= w[i]) <= 0) return list[i]; return list[0];
 }
 const ALIVE = () => E.tier ? D.ALIVE : 12, firstOnes = zone => { const ids = new Set(), out = []; for (let i = 0; i < ALIVE(); i++) { const a = pick(zone, ids, false); if (a) { ids.add(a.id); out.push(a); } } return out; };
-const blocked = (x, z, m) => place.circles.some(c => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + m) ** 2) || place.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
+const inBox = (b, dx, dz) => b.ry ? [dx * Math.cos(b.ry) - dz * Math.sin(b.ry), dx * Math.sin(b.ry) + dz * Math.cos(b.ry)] : [dx, dz];   // boxes may be turned by ry
+const blocked = (x, z, m) => place.circles.some(c => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + m) ** 2) || place.boxes.some(b => { const [dx, dz] = inBox(b, x - b.x, z - b.z); return Math.abs(dx) < b.w / 2 + m && Math.abs(dz) < b.d / 2 + m; });
 function spawn(near, a = pick()) {
   if (!a) return; const c = E.creature(a.id); if (!c) return; const wide = Math.min(10, a.wide || a.height * .6), m = Math.max(.8 + a.height * .22, wide * .45), size = Math.max(a.height, wide * .7); let x = 0, z = 0;
   for (let i = 0; i < 80; i++) {
@@ -93,7 +98,7 @@ function spawn(near, a = pick()) {
 }
 function pushOut(o, r) {
   for (const c of place.circles) { const dx = o.x - c.x, dz = o.z - c.z, R = c.r + r, q = dx * dx + dz * dz; if (q < R * R) { const d = Math.sqrt(q) || .001; o.x = c.x + dx / d * R; o.z = c.z + dz / d * R; } }
-  for (const b of place.boxes) { const dx = o.x - b.x, dz = o.z - b.z, px = b.w / 2 + r - Math.abs(dx), pz = b.d / 2 + r - Math.abs(dz); if (px > 0 && pz > 0) { if (px < pz) o.x += (dx < 0 ? -1 : 1) * px; else o.z += (dz < 0 ? -1 : 1) * pz; } }
+  for (const b of place.boxes) { const [dx, dz] = inBox(b, o.x - b.x, o.z - b.z), px = b.w / 2 + r - Math.abs(dx), pz = b.d / 2 + r - Math.abs(dz); if (px > 0 && pz > 0) { const a = px < pz ? (dx < 0 ? -px : px) : 0, c = px < pz ? 0 : (dz < 0 ? -pz : pz); if (b.ry) { o.x += a * Math.cos(b.ry) + c * Math.sin(b.ry); o.z += c * Math.cos(b.ry) - a * Math.sin(b.ry); } else { o.x += a; o.z += c; } } }
   const d = Math.hypot(o.x, o.z), max = place.radius - r; if (d > max) { o.x *= max / d; o.z *= max / d; return true; } return false;
 }
 const move = { moving: false, near: 0 };
@@ -111,7 +116,7 @@ function tickBeings(dt) {
       if (go) { b.x += Math.sin(b.dir) * go * dt; b.z += Math.cos(b.dir) * go * dt; const ox = b.x, oz = b.z; if (pushOut(b, b.m) || Math.hypot(b.x, b.z - 70) < 9) b.dir = Math.atan2(-b.x, -b.z) + rand(-.6, .6); else if (Math.abs(ox - b.x) + Math.abs(oz - b.z) > .001) b.dir += dt * 2.5; b.g.position.set(b.x, E.height(b.x, b.z), b.z); }
     }
     const face = go ? b.dir : d < 26 && a.kind !== 'thing' ? Math.atan2(dx, dz) : null; if (face !== null) b.g.rotation.y += wrap(face - b.g.rotation.y) * Math.min(1, dt * (go ? 3 : 1.4));
-    b.g.visible = d < 75;
+    b.g.visible = d < (place.indoor ? 55 : 75);
     if (b.g.visible) { move.moving = go > 0; move.near = clamp(1 - (d - 5) / 10, 0, 1); const behind = d > 9 && dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw) < -2, n = behind ? 8 : d > 40 ? 4 : d > 18 ? 2 : 1; b.late = (b.late || 0) + dt; b.n = (b.n || 0) + 1; if (b.c.rest = b.n % n !== 0) ; else { b.c.update(b.late, b.t, move); b.late = 0; } }
     if (!b.taken) close = Math.min(close, d);
   }
@@ -122,10 +127,16 @@ let nearT = 3, dark = 0;
 
 // ---------- photos ----------
 const v = new THREE.Vector3(), fwd = new THREE.Vector3(), eye = new THREE.PerspectiveCamera(40, 4 / 3, .08, 260); eye.rotation.order = 'YXZ';
+// How far is the first wall (a box at least `thick` thick) from the player in this direction?
+function ray(ux, uz, thick = 0) {
+  let best = 99; for (const b of place.boxes) { if (Math.min(b.w, b.d) < thick) continue; const [ox, oz] = inBox(b, P.x - b.x, P.z - b.z), [vx, vz] = inBox(b, ux, uz), q = (o, v, h) => Math.abs(v) < 1e-6 ? (Math.abs(o) < h ? [-99, 99] : [99, -99]) : [(-h * Math.sign(v) - o) / v, (h * Math.sign(v) - o) / v], [a, c] = q(ox, vx, b.w / 2), [e, f] = q(oz, vz, b.d / 2), t0 = Math.max(a, e), t1 = Math.min(c, f); if (t0 < t1 && t1 > 0) best = Math.min(best, Math.max(0, t0)); }
+  return best;
+}
 // Is something big between the player and x,z?
 function hidden(x, z, own) {
   const dx = x - P.x, dz = z - P.z, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
   for (const c of place.circles) { if (c.low || c.r < 2) continue; const cx = c.x - P.x, cz = c.z - P.z, k = cx * ux + cz * uz; if (k > 0 && k < len - own && Math.abs(cx * uz - cz * ux) < c.r * .75) return true; }
+  if (place.indoor) return ray(ux, uz, .6) < len - own;   // thinner ones are tables and rails: you see over them
   for (const b of place.boxes) if (Math.min(b.w, b.d) >= .6) for (let i = 1; i < 10; i++) { const k = i / 10 * (len - own); if (Math.abs(P.x + ux * k - b.x) < b.w / 2 && Math.abs(P.z + uz * k - b.z) < b.d / 2) return true; }
   return false;
 }
@@ -146,7 +157,7 @@ function capture(b) {
 // Is a trunk or rock right in front of it? True when one covers more than 60% of its width.
 function covered(b) {
   const dx = b.x - P.x, dz = b.z - P.z, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len, half = Math.max(.35, Math.min(b.a.wide || b.a.height * .5, b.a.height * 1.5) * .4) / len;
-  for (const c of place.circles) { if (c.low) continue; const cx = c.x - P.x, cz = c.z - P.z, k = cx * ux + cz * uz; if (k < .5 || k > len - .6) continue; const mid = (cx * uz - cz * ux) / k, w = c.r * .8 / k, lap = Math.min(half, mid + w) - Math.max(-half, mid - w); if (lap > half * 1.2) return true; } return false;
+  for (const c of place.circles) { if (c.low) continue; const cx = c.x - P.x, cz = c.z - P.z, k = cx * ux + cz * uz; if (k < .5 || k > len - .6) continue; const mid = (cx * uz - cz * ux) / k, w = c.r * .8 / k, lap = Math.min(half, mid + w) - Math.max(-half, mid - w); if (lap > half * 1.2) return true; } return !!place.indoor && hidden(b.x, b.z, b.a.height * .4);
 }
 let shotT = 0;
 function shutter() {
@@ -188,15 +199,16 @@ function drink(id) {
 }
 let prompt = null;
 function findPrompt() {
-  prompt = null; if (!atLodge() || ui.panel) return; const { bob, book } = place.l;
+  prompt = null; if (!atLodge() || ui.panel) return; const { bob, book, bunker } = place.l;
   if (Math.hypot(P.x - bob.x, P.z - bob.z) < 6.5) prompt = { text: G.bag.length ? 'Sell photos to Ranger Bob' : 'Talk to Ranger Bob', go: 'shop' }; else if (book && Math.hypot(P.x - book.x, P.z - book.z) < 4) prompt = { text: 'Open your scrapbook', go: 'book' };
+  else if (bunker?.state === 'shut') { const [x, z] = bunker.local(P.x, P.z); if (z > 0 && Math.hypot(x, z) < 5.2) prompt = { text: 'Turn the red wheel', go: 'wheel' }; }
 }
-function interact() { if (!prompt || ui.panel) return; if (prompt.go === 'shop') { audio.play('bob'); place.l.wave?.(); } ui.open(prompt.go); }
+function interact() { if (!prompt || ui.panel || dive || moving) return; if (prompt.go === 'wheel') { place.l.bunker.turn(); return; } if (prompt.go === 'shop') { audio.play('bob'); place.l.wave?.(); } ui.open(prompt.go); }
 
 // ---------- ui ----------
 const ui = createUI({
   catalog: CATALOG, onShutter: shutter, onInteract: interact, onDrink: drink, onBuyGear: buyGear, onBuyFlask: buyFlask, onSell: sell,
-  onStart() { if (started) return; started = true; audio.init(); audio.setMuted(G.muted); audio.music('lodge'); stayAwake(); place?.l.wave?.(); ui.banner('Ranger Lodge', 'Find proof of the anomalies!', '#ffcf6b'); tip('start', 'Go outside and walk through an archway.', 2600); push(); },
+  onStart() { if (started) return; started = true; audio.init(); audio.setMuted(G.muted); audio.music('lodge'); stayAwake(); place?.l.wave?.(); ui.banner('Ranger Lodge', 'Find proof of the anomalies!', '#ffcf6b'); tip('start', 'Go outside. Walk through an archway, or open the bunker.', 2600); push(); },
   onMute(b) { G.muted = !!b; audio.setMuted(G.muted); save(); push(); },
   onPanel(name) { audio.play(name ? 'open' : 'close'); keys.clear(); if (name && document.pointerLockElement) document.exitPointerLock(); push(); },
 });
@@ -248,11 +260,22 @@ function walk(dt) {
     for (const b of place.beings) { if (b.taken) continue; const dx = P.x - b.x, dz = P.z - b.z, R = .9 + Math.min(3.5, b.m) * .85, q = dx * dx + dz * dz; if (q < R * R) { const d = Math.sqrt(q) || .001; P.x = b.x + dx / d * R; P.z = b.z + dz / d * R; } } pushOut(P, .9);
   }
   const was = Math.floor(bob / Math.PI); if (P.speed > .4) bob += dt * (3.6 + P.speed * .5); if (Math.floor(bob / Math.PI) !== was) audio.play('step', { zone: place.id });
-  if (!moving && started) for (const a of place.gates) { const dx = P.x - a.x, dz = P.z - a.z, lx = dx * Math.cos(a.ry) - dz * Math.sin(a.ry), lz = dx * Math.sin(a.ry) + dz * Math.cos(a.ry); if (Math.abs(lx) < 2.7 && Math.abs(lz) < 1.1) { travel(a.zone); break; } }
+  if (!moving && started) for (const a of place.gates) { const dx = P.x - a.x, dz = P.z - a.z, lx = dx * Math.cos(a.ry) - dz * Math.sin(a.ry), lz = dx * Math.sin(a.ry) + dz * Math.cos(a.ry); if (a.stairs ? Math.abs(lx) < 1.4 && lz < .35 && lz > -2 : Math.abs(lx) < 2.7 && Math.abs(lz) < 1.1) { travel(a.zone); break; } }
+}
+// Down the stairs of the bunker: the camera follows the steps, then the zone below loads.
+const DIVE = 2.5;
+function startDive() { const [, z] = place.l.bunker.local(P.x, P.z); dive = { t: 0, from: z, x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, n: 0 }; keys.clear(); ui.aim('off'); S.prompt = prompt = null; push(); }
+function tickDive(dt) {
+  const B = place.l.bunker, d = dive; d.t += dt; const k = clamp(d.t / DIVE, 0, 1), e = k * k * (1.6 - .6 * k), q = B.ride(e, d.from), m = clamp(d.t / .7, 0, 1), s = m * m * (3 - 2 * m), step = Math.floor((d.from - q.lz) / .88);   // two treads to a step
+  P.x = d.x + (q.x - d.x) * Math.max(s, .0001); P.z = q.z + (d.z - q.z) * (1 - s) * (1 - s); P.yaw = d.yaw + wrap(B.ry - d.yaw) * s; P.pitch = d.pitch + (-.56 * (1 - .8 * clamp((k - .55) / .45, 0, 1)) - d.pitch) * s; P.speed = 6;
+  const f = (d.from - q.lz) / .88, bump = Math.abs(Math.sin(f * Math.PI)) * .1; cam.position.set(P.x, q.y + EYE + bump, P.z); cam.rotation.set(P.pitch, P.yaw, Math.sin(f * Math.PI) * .012); cam.updateMatrixWorld(); if (step !== d.n) { d.n = step; audio.play('stairs', { k }); }
+  place.update?.(dt, time, cam.position); hands.update(dt, time, { speed: 0, up: 0, aim: 0 }); audio.update(); if (d.t > DIVE - .45 && !moving) travel('rooms');
 }
 let up = 0, last = performance.now(), uiT = 0, saveT = 0;
 function step(dt) {
-  time += dt; if (!place || moving) return; shotT -= dt; walk(dt); placeCam(); place.update?.(dt, time, cam.position); for (const a of place.gates) a.m.update(dt, time);
+  time += dt; if (!place) return; if (dive) return tickDive(dt); if (moving) return; shotT -= dt; walk(dt); placeCam(); place.update?.(dt, time, cam.position);
+  const B = place.l.bunker; if (B) { B.hold(prompt?.go === 'wheel' && !ui.panel && (keys.has('KeyE') || ui.holding)); if (B.state === 'swing') { pushOut(P, .9); placeCam(); } else if (B.state === 'open' && B.inside(P.x, P.z)) return startDive(); }
+  if (place.indoor) E.lantern.near = Math.min(ray(-Math.sin(P.yaw), -Math.cos(P.yaw)), 1.6 + ray(Math.cos(P.yaw), -Math.sin(P.yaw)), 1.6 + ray(-Math.cos(P.yaw), Math.sin(P.yaw))); for (const a of place.gates) a.m.update(dt, time);
   if (place.id !== 'lodge') tickBeings(dt); aim(); ui.aim(target.state, target.b ? (G.album[target.b.a.id] ? target.b.a.name : '???') : '', target.k);
   const want = place.id === 'lodge' ? 0 : 1; up += (want - up) * Math.min(1, dt * 3.5); hands.update(dt, time, { speed: P.speed, up: want, aim: target.state === 'ready' ? 1 : 0 });
   dark = Math.max(0, dark - dt); E.lantern.range = Math.min(36, 5 + lv('lantern').v * .72); E.lantern.power = dark > 0 ? (Math.sin(time * 70) > .6 ? .5 : .04) : 1.45;
@@ -266,4 +289,4 @@ function frame(now) {
 }
 push(); requestAnimationFrame(frame); await enter('lodge'); push();
 watchUpdates({ onReady: go => ui.updateReady(go), isIdle: () => !started, beforeReload: save });
-if (DEV) window.__game = { G, P, D, E, ui, renderer, scene, cam, target, travel, shutter, sell, buyGear, buyFlask, push, spawn, covered, cool() { shotT = 0; }, placeCam, ANOMALY, CATALOG, get place() { return place; }, get moving() { return moving; } };
+if (DEV) window.__game = { get dive() { return dive; }, G, P, D, E, ui, renderer, scene, cam, target, travel, shutter, sell, buyGear, buyFlask, push, spawn, covered, cool() { shotT = 0; }, placeCam, ANOMALY, CATALOG, get place() { return place; }, get moving() { return moving; } };

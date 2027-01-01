@@ -69,12 +69,22 @@ def proc(name):
     if name == 'porcelain':
         a, b = cells(n, 150, 31); a2, b2 = cells(n, 900, 32); w = fft_noise(n, 9, 9, 33) * .004; e = lambda q, p: 1 - np.clip((q / np.maximum(1e-4, np.abs(np.gradient(q)[0]) + np.abs(np.gradient(q)[1]))) / p, 0, 1); k = e(b - a, 1.6); k2 = e(b2 - a2, .9) * (fft_noise(n, 4, 4, 34) > .1); st = fft_noise(n, 4, 6, 35).clip(0, 2)
         c = .82 - k * .3 - k2 * .13; return np.dstack([c - st * .05, c - st * .075, c - st * .11]), nrm(-k - k2 * .3, 1.6), np.clip(.17 + k * .5 + st * .12, .08, .9)
+    if name == 'paper':   # old striped wallpaper: pairs of stripes, a small sprig between them, seams that lift, damp that ran down
+        Y, X = np.mgrid[0:n, 0:n].astype(np.float32) / n; u = X * 8 % 1; wide = ((u > .08) & (u < .46)).astype(np.float32); thin = ((np.abs(u - .54) < .018) | (np.abs(u - .0) < .012)).astype(np.float32)
+        sx, sy = (u - .77) * 1.0, ((Y * 8 + np.floor(X * 8) % 2 * .5) % 1 - .5); stem = np.exp(-((sx - .03 * np.sin(sy * 9)) / .012) ** 2) * (np.abs(sy) < .3); leaf = sum(np.exp(-(((sx - s * .07) * .8 + (sy - y) * s * .5) / .03) ** 2 - (((sy - y) * .8 - (sx - s * .07) * s * .5) / .065) ** 2) for s, y in ((1, -.15), (-1, 0), (1, .15), (-1, -.27), (-1, .26))); sprig = np.clip(stem + leaf, 0, 1)
+        gr = fft_noise(n, 110, 110, 41); run = fft_noise(n, 14, 2, 42).clip(0, 3); fade = fft_noise(n, 4, 4, 43); seam = np.exp(-(np.abs(X - .5) * n / 1.4) ** 2); wr = np.exp(-np.abs(fft_noise(n, 5, 9, 44)) * 16) * (fft_noise(n, 4, 4, 45) > .5); worn = np.clip((fft_noise(n, 24, 24, 46) - 1.1) * 2, 0, 1)
+        k = 1 - .55 * worn; c = .8 - wide * .2 * k - thin * .3 * k - sprig * .3 * k + gr * .018 + fade * .025 - seam * .22 - wr * .16; h = gr * .05 + seam * .5 - wr * .6 + sprig * .08 + fft_noise(n, 9, 7, 47) * .12
+        return np.dstack([c - run * .03, c - run * .045, c - run * .07]), nrm(h, 2.2), np.clip(.84 + gr * .03 - run * .05, .4, 1)
+    if name == 'carpet':   # short worn pile with a faint woven lattice
+        Y, X = np.mgrid[0:n, 0:n].astype(np.float32) / n; p = fft_noise(n, 150, 150, 51); q = fft_noise(n, 60, 60, 52); l = np.minimum(np.abs((X * 4 + Y * 4) % 1 - .5), np.abs((X * 4 - Y * 4) % 1 - .5)); lat = np.exp(-(l / .05) ** 2); dot = np.exp(-((((X * 4) % 1 - .5) ** 2 + ((Y * 4) % 1 - .5) ** 2) / .004)); bald = np.clip(fft_noise(n, 5, 5, 53) - .9, 0, 1); blot = fft_noise(n, 4, 4, 54)
+        c = .68 + p * .07 + q * .05 - (lat * .17 + dot * .2) * (1 - bald) + bald * .08 + blot * .03; h = p * .5 + q * .35 - bald * .3
+        return np.dstack([c, c * .985, c * .96]), nrm(h, 1.6), np.clip(.95 + p * .02, .7, 1)
     a, b = cells(n, 900, 9); e = np.clip((b - a) * 55, 0, 1) ** .5; w = -np.exp(-np.abs(fft_noise(n, 3, 9, 4)) * 9); v = np.exp(-np.abs(fft_noise(n, 5, 5, 8)) * 10)
     blot = fft_noise(n, 9, 9, 2); h = e * .35 + w * .5 + fft_noise(n, 90, 90, 3) * .05
     if name == 'skin': c = np.dstack([.72 + blot * .05 + w * .16 + e * .06 - v * .07, .70 + blot * .035 + w * .18 + e * .06 - v * .08, .69 + blot * .02 + w * .18 + e * .06 - v * .02]); return c, nrm(h, 2.6), .56 + blot * .06 - e * .08
     c = np.dstack([.62 + blot * .08 - v * .16, .62 + blot * .08 - v * .15, .62 + blot * .07 - v * .1]) + (h * .1)[..., None]; return c, nrm(e * .5 + fft_noise(n, 25, 25, 6) * .12, 2.5), np.clip(.2 + blot * .07 + (1 - e) * .1, .08, .5)
 def mat(name):
-    if name in ('fur', 'feather', 'scales', 'skin', 'wetskin', 'rubber', 'porcelain'): c, nn, ro = proc(name); return save('mat', name, even(c, 1, .7, .8), nn, ro)
+    if name in ('fur', 'feather', 'scales', 'skin', 'wetskin', 'rubber', 'porcelain', 'paper', 'carpet'): c, nn, ro = proc(name); return save('mat', name, even(c, 1, .7, .8), nn, ro)
     c, nn, ro = load(MAT[name], 512)
     if name == 'ice': ro = ro * .3 + .04; c = c * .45 + .4
     if name == 'mud': ro = ro * .55
@@ -168,4 +178,4 @@ if __name__ == '__main__':
         def t(i):
             try: (mat if k == 'mat' else ground)(i)
             except Exception as e: print('FAILED', i, repr(e), flush=True)
-        with ThreadPoolExecutor(8) as p: list(p.map(t, ids or (GROUND if k == 'ground' else [*{**MAT, **dict.fromkeys(['wetskin', 'fur', 'feather', 'scales', 'rubber', 'porcelain'])}])))
+        with ThreadPoolExecutor(8) as p: list(p.map(t, ids or (GROUND if k == 'ground' else [*{**MAT, **dict.fromkeys(['wetskin', 'fur', 'feather', 'scales', 'rubber', 'porcelain', 'paper', 'carpet'])}])))

@@ -10,6 +10,7 @@ export const ZONES = [
   { id: 'fields', name: 'Hollow Fields', color: '#cda46a', tip: 'Nobody has farmed here for years.' },
   { id: 'carnival', name: 'Creepy Carnival', color: '#c07a6a', tip: 'The fair closed. The music did not stop.' },
   { id: 'factory', name: 'Abandoned Waste Factory', color: '#a3b05c', tip: 'They left in a hurry. Something stayed.' },
+  { id: 'rooms', name: 'The Rooms Below', color: '#a9868c', tip: 'Somebody built our world again down here. They got it wrong.' },
 ];
 export const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
 export const RARITIES = ['common', 'rare', 'epic', 'legendary', 'secret'];

@@ -47,6 +47,7 @@ const ZICON = {
   frost: svg(`<path d="M16 3.5v25M5.2 9.8l21.6 12.5M26.8 9.8 5.2 22.3M13 5.5l3 3 3-3M13 26.5l3-3 3 3M5.5 13.5l4-1.2-1-4M26.5 18.5l-4 1.2 1 4M26.5 13.5l-4-1.2 1-4M5.5 18.5l4 1.2-1 4" ${ZL}/>`),
   carnival: svg(`<path d="M16 3v5M16 8C13 13 8 15 3 16.500h26C24 15 19 13 16 8zM5 17v11h22V17M12.500 28c0-5 1-8 3.500-10.500 2.500 2.500 3.500 5.500 3.500 10.500M16 3l5 1.700-5 1.800M9 13.800V17M23 13.800V17" ${ZL}/>`),
   factory: svg(`<circle cx="16" cy="16" r="12.500" ${ZL}/><path d="M16 16m-2.200-3.800-3.300-5.700a11 11 0 0 1 11 0l-3.300 5.700a4.400 4.400 0 0 0-4.400 0zM20.400 16H27a11 11 0 0 1-5.500 9.500l-3.300-5.700A4.400 4.400 0 0 0 20.400 16zM11.600 16H5a11 11 0 0 0 5.500 9.500l3.300-5.700A4.400 4.400 0 0 1 11.600 16z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="currentColor"/>`),
+  rooms: svg(`<g stroke="#a8392b" fill="none" stroke-linecap="round"><circle cx="16" cy="16" r="11.5" stroke-width="3.4"/><path d="M16 16V5M16 16l10.500-3.400M16 16l6.500 8.900M16 16l-6.500 8.900M16 16 5.500 12.600" stroke-width="2"/></g><circle cx="16" cy="16" r="3.400" fill="#a8392b"/>`),
   fields: svg(`<path d="M16 30V12M16 24c-6-1-8-5-9-10 5 1 8 4 9 8M16 20c5-2 8-6 8-11-5 2-7 5-8 9" ${ZL}/><path d="M16 3c2.5 3 2.5 8 0 11-2.5-3-2.5-8 0-11z" fill="currentColor"/>`),
 };
 // A faint eyeshine: two small wet points, never level.
@@ -87,7 +88,7 @@ const woodsArt = () => `<div class="art" aria-hidden="true"><div class="ph"></di
 const BOB_LINES = {
   full: ['Full pack. Shut the door, then show me.', 'You stayed out long. What did you get?'],
   some: ['Put them on the counter. I pay for proof.', 'Did it see you?'],
-  none: ['No photos yet. Stay close to your light.', 'Bring me proof and I will pay you.', 'I heard it again last night, near the swamp.', 'The fair left years ago. I still hear the music.', 'Do not touch the drums at the factory.'],
+  none: ['No photos yet. Stay close to your light.', 'Bring me proof and I will pay you.', 'I heard it again last night, near the swamp.', 'The fair left years ago. I still hear the music.', 'Do not touch the drums at the factory.', 'The bunker? It is older than this lodge. I hear it humming.'],
 };
 
 export function createUI(h = {}) {
@@ -105,7 +106,7 @@ export function createUI(h = {}) {
     <div class="where"><div class="zone" data-r="zone">Lodge</div><button class="btn green upd" data-a="update" data-r="upd" hidden>Update ready! Tap to get it</button></div>
     <div class="btns">
       <button class="btn hb" data-now="bag" data-r="bagBtn" aria-label="Backpack"><i class="ic">${ART.backpack('#5d5a3e')}</i><b data-r="bagN">0/5</b></button>
-      <button class="btn hb tan" data-now="book" data-r="bookBtn" aria-label="Scrapbook"><i class="ic">${ICON.book}</i><b data-r="bookN">0/210</b><kbd class="key">B</kbd></button>
+      <button class="btn hb tan" data-now="book" data-r="bookBtn" aria-label="Scrapbook"><i class="ic">${ICON.book}</i><b data-r="bookN">0/240</b><kbd class="key">B</kbd></button>
       <button class="btn hb wood" data-now="mute" data-r="mute" aria-label="Sound"><i class="ic">${ICON.sound}</i></button>
     </div>
   </div>
@@ -138,7 +139,7 @@ export function createUI(h = {}) {
 
   // ---------- touch and joystick ----------
   const stick = { x: 0, y: 0, active: false };
-  let joyId = null;
+  let joyId = null, holdId = null;
   const setTouch = () => root.classList.add('touch');
   if (matchMedia('(pointer: coarse)').matches) setTouch();
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(); }, true);
@@ -152,7 +153,8 @@ export function createUI(h = {}) {
   r.joy.addEventListener('pointerdown', joyStart);
   r.joy.addEventListener('pointermove', e => { if (joyId === null && e.buttons && !panel) joyStart(e); else if (e.pointerId === joyId) joyMove(e); });   // a thumb that never left takes the stick again
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) r.joy.addEventListener(t, joyEnd);
-  addEventListener('blur', () => joyEnd());
+  addEventListener('blur', () => { joyEnd(); holdId = null; });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === holdId) holdId = null; }, true);   // a finger that rests on the prompt button
 
   // ---------- actions ----------
   const start = () => { if (going) return; going = true; hideTitle(); call('onStart'); };
@@ -179,7 +181,7 @@ export function createUI(h = {}) {
   root.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') { const a = e.target === r.scrim ? r.scrim : e.target.closest('[data-a]'); if (a) press.set(e.pointerId, { a, x: e.clientX, y: e.clientY }); }
     e.stopPropagation(); const b = e.target.closest('[data-now]'); if (!b || b.disabled || (e.pointerType === 'mouse' && e.button)) return;
-    e.preventDefault(); ACT[b.dataset.now](b.dataset);
+    e.preventDefault(); if (b === r.prompt) holdId = e.pointerId; ACT[b.dataset.now](b.dataset);
   });
   root.addEventListener('click', e => {
     const n = e.target.closest('[data-now]'); if (n) { if (e.detail === 0) ACT[n.dataset.now](n.dataset); n.blur(); return; }
@@ -279,7 +281,7 @@ export function createUI(h = {}) {
     const old = r.coins[C]?.t; txt(r.coins, fmt(S.coins)); if (old !== undefined && old !== r.coins[C].t) r.coinsP.animate?.([{ scale: 1 }, { scale: 1.14 }, { scale: 1 }], 260);
     txt(r.zone, S.zoneName || ZONE[S.zone]?.name || 'Lodge'); css(r.zone, '--zc', ZONE[S.zone]?.color || '#b98a4a');
     const full = S.bag.length >= S.cap; txt(r.bagN, full ? 'FULL' : `${S.bag.length}/${S.cap}`); cls(r.bagBtn, 'full', full);
-    txt(r.bookN, `${found}/${ALL_N || 210}`); paintMute(); cls(root, 'in-lodge', S.zone === 'lodge');
+    txt(r.bookN, `${found}/${ALL_N || 240}`); paintMute(); cls(root, 'in-lodge', S.zone === 'lodge');
     for (const id of FLASK_IDS) {
       const f = flaskEl[id], n = S.flasks[id] || 0, left = S.active[id] || 0;
       show(f.b, n > 0 || left > 0); txt(f.n, n); cls(f.b, 'on', left > 0); css(f.b, '--p', Math.round(Math.min(1, left / FLASKS[id].secs) * 120) / 120);
@@ -350,5 +352,5 @@ export function createUI(h = {}) {
     bobLine = 'So it is real. I will lock these away.'; if (panel === 'shop') paintPanel();
   }
   const updateReady = go => { onUpdate = go; show(r.upd, true); };
-  return { stick, set, open, close: () => open(null), get panel() { return panel; }, banner, toast, photo, miss, aim, fade, sold, updateReady };
+  return { get holding() { return holdId !== null && !r.prompt.hidden; }, stick, set, open, close: () => open(null), get panel() { return panel; }, banner, toast, photo, miss, aim, fade, sold, updateReady };
 }

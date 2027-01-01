@@ -56,6 +56,7 @@ const STEP = {
   frost(t, v) { noise(t, { type: 'bandpass', f: 1500 * v, f2: 800, q: 1.2, dur: 0.19, vol: 0.16, a: 0.035 }); grains(t, 11, 0.2, { f: 3600, vol: 0.15 }); tone(t + 0.03, { type: 'sawtooth', f: 240 * v, f2: 330 * v, dur: 0.13, vol: 0.02, a: 0.05, lp: 1300, q: 6 }); },
   carnival(t, v) { noise(t, { f: 300 * v, f2: 170, dur: .12, vol: .3, a: .01 }); grains(t, 7, .17, { f: 3600, q: 2, vol: .2 }); if (Math.random() < .1) wood(t + .04, .6, .05); },   // mud and wet straw
   factory(t, v) { tone(t, { type: 'triangle', f: 150 * v, f2: 80, dur: .06, vol: .16 }); noise(t, { type: 'bandpass', f: 1100 * v, q: 1, dur: .045, vol: .26 }); grains(t + .01, 5, .1, { f: 2500, q: 2, vol: .2 }); if (Math.random() < .12) noise(t + .03, { f: 500, f2: 180, dur: .16, vol: .2, a: .02 }); },   // grit on concrete, now and then a puddle
+  rooms(t, v) { noise(t, { f: 190 * v, f2: 110, dur: .13, vol: .34, a: .012 }); noise(t + .02, { type: 'bandpass', f: 620 * v, q: .8, dur: .1, vol: .07, a: .03 }); grains(t + .02, 4, .1, { f: 1500, vol: .045 }); if (Math.random() < .07) wood(t + .05, .5, .03); },   // thick old carpet, a board under it
   fields(t, v) { noise(t, { f: 300 * v, dur: 0.07, vol: 0.3 }); grains(t, 10, 0.2, { f: 4300, q: 2.4, vol: 0.34 }); noise(t + 0.05, { type: 'bandpass', f: 3000, f2: 5200, q: 0.8, dur: 0.18, vol: 0.09, a: 0.07 }); },
 };
 const RANK = { common: 0, rare: 1, epic: 2, legendary: 3, secret: 4 };
@@ -98,6 +99,19 @@ const SOUNDS = {
   enter(t) { // through an arch: the air changes
     noise(t, { type: 'bandpass', f: 160, f2: 900, q: 1.3, dur: 1.7, vol: 0.42, a: 0.8 }); swell(t, [38, 44, 45], { dur: 3, vol: 0.09, lp: 260, lp2: 700, bend: 0.94 }); boom(t + 0.95, 0.5, 2); wood(t + 0.25, 0.9, 0.06); duck(t, 0.2, 2.4);
   },
+  wheel(t, o) { // the red wheel: dry iron that has not moved for years. opts.k = how fast it turns
+    const k = Math.max(.3, Math.min(1, (+o.k || 2) / 5)), f = rnd(310, 430); for (const [m, v] of [[1, .05], [1.51, .03], [2.74, .014]]) tone(t, { type: 'sawtooth', f: f * m, f2: f * m * rnd(.72, 1.3), dur: rnd(.28, .42), vol: v * (.6 + k * .6), a: .05, lp: 1900, q: 5, vib: f * .09, vibF: rnd(15, 27) });
+    tone(t, { type: 'sawtooth', f: 74, f2: 92, dur: .34, vol: .12 * k, a: .05, lp: 420, q: 6, vib: 16, vibF: 19 }); noise(t, { type: 'bandpass', f: 1700, q: 2.5, dur: .2, vol: .1 * k, a: .04 }); tone(t + .3, { type: 'triangle', f: 190, f2: 90, dur: .07, vol: .2 * k }); noise(t + .3, { type: 'bandpass', f: 1300, q: 3, dur: .03, vol: .2 * k });
+  },
+  bolts(t) { // three heavy bolts draw back, one after the other, and the steel rings
+    [0, .24, .52].forEach((d, i) => { const s = t + .12 + d, f = [148, 131, 104][i]; tone(s, { type: 'triangle', f, f2: f * .45, dur: .2, vol: .55 }); noise(s, { f: 900, f2: 240, dur: .08, vol: .5 }); noise(s - .07, { type: 'bandpass', f: 2100, f2: 1200, q: 2, dur: .09, vol: .14, a: .05 }); for (const [m, v] of [[2.76, .07], [5.4, .03], [8.9, .012]]) tone(s, { f: f * m, dur: .9, vol: v }); }); boom(t + .66, .35, 1.2); duck(t, .35, 1.6);
+  },
+  vault(t) { // the door: weight on dry hinges, air that was shut in, a low stop at the end
+    noise(t, { type: 'bandpass', f: 1500, f2: 300, q: .9, dur: 1.1, vol: .3, a: .06 }); noise(t + .3, { f: 200, f2: 420, dur: 4, vol: .22, a: 1.4 }); for (const [d, l, f, g] of [[.5, 1.5, 88, 61], [1.7, 1.3, 70, 104], [2.8, 1.5, 96, 58]]) { tone(t + d, { type: 'sawtooth', f, f2: g, dur: l, vol: .16, a: l * .35, lp: 700, lp2: 380, q: 9, vib: f * .18, vibF: rnd(7, 12) }); tone(t + d + .1, { type: 'sawtooth', f: f * 5.1, f2: g * 5.6, dur: l * .8, vol: .018, a: l * .3, lp: 1700, q: 6, vib: 24, vibF: 21 }); }
+    boom(t + 4.35, .6, 1.7); for (const [m, v] of [[1, .07], [2.7, .04], [4.9, .015]]) tone(t + 4.35, { f: 118 * m, dur: 1.9, vol: v }); breath(t + 2.2, 3, .07, 300); duck(t, .3, 4.6);
+  },
+  stairs(t, o) { const k = Math.min(1, +o.k || 0), f = rnd(125, 160); for (const [e, v] of [[0, 1], [.13 + k * .05, .3], [.29 + k * .1, .13], [.5 + k * .1, .055]]) { tone(t + e, { type: 'triangle', f, f2: f * .5, dur: .1, vol: .34 * v, lp: e ? 600 : 0 }); noise(t + e, { type: 'bandpass', f: e ? 600 : 1000, q: 1, dur: .06, vol: .3 * v }); } tone(t, { f: 62, f2: 47, dur: .4, vol: .05 + k * .1, a: .03 }); },   // hollow: a concrete shaft
+  climb(t) { for (let i = 0; i < 7; i++) this.stairs(t + i * .27, { k: 1 - i / 6 }); noise(t + .7, { type: 'bandpass', f: 200, f2: 760, q: 1.2, dur: 1.6, vol: .2, a: .9 }); duck(t, .25, 2.2); },
   full(t) { noise(t, { type: 'bandpass', f: 900, f2: 2600, q: 3, dur: 0.24, vol: 0.2, a: 0.05 }); tone(t + 0.26, { type: 'triangle', f: 110, f2: 58, dur: 0.18, vol: 0.45 }); pluck(t + 0.36, { f: hz(45), dur: 1.2, vol: 0.2, lp: 700 }); },
   bob(t) { // a low, tired hum
     const p = rnd(0.94, 1.06), hum = (s, f1, f2, dur) => {
@@ -112,7 +126,7 @@ const SOUNDS = {
   click(t) { noise(t, { type: 'bandpass', f: 1500, q: 2, dur: 0.025, vol: 0.22 }); tone(t, { type: 'triangle', f: 210, f2: 130, dur: 0.04, vol: 0.18 }); },
   bonus(t) { swell(t, [33, 40, 45, 52, 57], { dur: 3.4, vol: 0.075, lp: 280, lp2: 1500, bend: 1 }); boom(t + 1.3, 0.5, 2.2); bowed(t + 1.2, hz(76), 2.2, 0.014); duck(t, 0.25, 3); },
 };
-const GAP = { step: 0.06, coin: 0.05, near: 1.8, print: 0.3, bob: 0.4, enter: 0.5, sell: 0.3, new: 0.5 };
+const GAP = { wheel: .2, stairs: .1, step: 0.06, coin: 0.05, near: 1.8, print: 0.3, bob: 0.4, enter: 0.5, sell: 0.3, new: 0.5 };
 
 function duck(t, to, dur) {
   const g = musicBus.gain; g.cancelScheduledValues(t); g.setTargetAtTime(MUSIC * to, t, 0.05); g.setTargetAtTime(MUSIC, t + dur * 0.6, 0.4);
@@ -125,6 +139,15 @@ const AMB = {
   clank(t, out) { const f = rnd(190, 260); for (const [e, v] of [[0, .09], [.55, .035], [1.1, .014]]) for (const [m, k] of [[1, 1], [2.76, .5], [5.4, .22]]) tone(t + e, { f: f * m, f2: f * m * .99, dur: .9 / m ** .4, vol: v * k, lp: 1500, out }); noise(t, { type: 'bandpass', f: 900, q: 2, dur: .05, vol: .12, out }); },   // iron on iron in an empty hall
   hum(t, out) { for (const [m, v] of [[1, .05], [2, .03], [3.01, .012]]) tone(t, { type: 'sawtooth', f: 50 * m, dur: 3.4, vol: v, a: 1.1, lp: 420, out }); },   // a transformer that should be off
   geiger(t, out) { let s = t; const n = 6 + Math.floor(Math.random() * 16); for (let i = 0; i < n; i++) { noise(s, { type: 'bandpass', f: 2600, q: 3, dur: .012, vol: rnd(.05, .11), out }); s += -Math.log(1 - Math.random()) * .14; } },
+  ballast(t, out) { const d = rnd(3.5, 6); for (const [m, v] of [[1, .034], [2, .03], [3, .008], [6, .005]]) tone(t, { type: 'sawtooth', f: 60 * m + rnd(-.4, .4), dur: d, vol: v, a: d * .35, lp: 900, out }); if (Math.random() < .5) for (let i = 0; i < 4; i++) noise(t + 1 + i * rnd(.05, .2), { type: 'bandpass', f: 3400, q: 4, dur: .02, vol: .035, out }); },   // an old lamp that will not die
+  farDoor(t, out) { const d = rnd(.8, 1.4); wood(t, d, .05, out); for (const [e, v] of [[0, 1], [.34, .4], [.75, .17]]) { tone(t + d + .1 + e, { type: 'triangle', f: 92, f2: 46, dur: .34, vol: .22 * v, lp: 320, out }); noise(t + d + .1 + e, { f: 420, f2: 130, dur: .2, vol: .2 * v, out }); } },   // a door, many rooms away
+  above(t, out) { const n = 5 + Math.floor(Math.random() * 5), g = rnd(.5, .66), lame = rnd(.04, .13); for (let i = 0; i < n; i++) { const s = t + i * g + (i % 2 ? lame : 0), v = .2 * (.5 + .5 * Math.sin((i + 1) / (n + 1) * 3.14)); tone(s, { type: 'triangle', f: 84, f2: 48, dur: .17, vol: v, lp: 260, out }); noise(s, { f: 210, dur: .09, vol: v * .7, out }); if (i === n - 1) wood(s + .5, .9, .05, out); } },   // steps in the room above. They stop over you
+  waltz(t, out) { // a dance tune on a radio behind many walls: 3/4, our own notes, the speed runs unevenly
+    const c = ctx.createBiquadFilter(), h = ctx.createBiquadFilter(); c.type = 'lowpass'; c.frequency.value = 1150; c.Q.value = 2; h.type = 'highpass'; h.frequency.value = 330; c.connect(h); h.connect(out); setTimeout(() => h.disconnect(), 15000);
+    const bars = [[[7, 0, 2], [3, 2, 1]], [[2, 0, 1], [-2, 1, 1], [2, 2, 1]], [[3, 0, 3]], [[8, 0, 2], [7, 2, 1]], [[5, 0, 1], [3, 1, 1], [0, 2, 1]], [[-1, 0, 2], [2, 2, 1]], [[5, 0, 2], [11, 2, 1]], [[12, 0, 1], [8, 1, 2]]], low = [[0, 3, 7], [-5, 2, 7], [0, 3, 7], [-4, 3, 8], [5, 8, 12], [-5, 2, 11], [-5, 2, 5], [-4, 3, 8]];
+    let s = t, slow = rnd(.36, .42); const a = Math.floor(Math.random() * 8), base = 62 + rnd(-.5, .5); noise(t, { type: 'bandpass', f: 1900, q: .7, dur: 10, vol: .05, a: 1, out: c });
+    for (let b = 0; b < 6; b++) { const k = (a + b) % 8, sag = b > 3 ? (b - 3) * .35 : 0, P = n => hz(base + n - sag + Math.sin(b * 1.7) * .14); for (const [n, at, len] of bars[k]) for (const d of [-7, 8]) tone(s + at * slow, { type: 'sawtooth', f: P(n + 12), f2: P(n + 12) * .994, dur: len * slow * 1.15, vol: .05, a: .06, lp: 1500, det: d, vib: 7, vibF: 5.6, out: c }); tone(s, { type: 'triangle', f: P(low[k][0]), dur: slow, vol: .09, a: .02, out: c }); for (const q of [1, 2]) for (const n of low[k].slice(1)) tone(s + q * slow, { type: 'triangle', f: P(n), dur: slow * .55, vol: .045, a: .02, out: c }); s += slow * 3; slow *= 1.03; }
+  },
   fire(t, out) { grains(t, 7, 1.2, { f: 2200, vol: 0.13 }, out); },
   gust(t, out) { noise(t, { type: 'bandpass', f: 240, f2: 620, q: 2.2, dur: 4.6, vol: 0.32, a: 2.2, out }); },
   creak(t, out) { wood(t, rnd(0.7, 1.7), rnd(0.05, 0.1), out); if (Math.random() < 0.4) wood(t + 1.9, 0.5, 0.05, out); },
@@ -156,6 +179,7 @@ const SONGS = {
   frost: { root: 40, rub: 1.03, bpm: 38, notes: [24, 31, 32, 37, 43], voice: 'glass', nv: 0.03, rest: 0.55, drone: 0.06, pulse: 0.14, wind: [720, 0.19, 8], amb: [['gust', 0.3], ['ice', 0.08], ['howl', 0.06], ['creak', 0.06], ['whisper', 0.05]] },
   carnival: { root: 38, rub: 6.02, bpm: 50, notes: [12, 15, 18, 19, 24], voice: 'glass', nv: .034, rest: .45, drone: .065, pulse: .16, wind: [380, .16, 12], amb: [['organ', .11], ['creak', .24], ['bells', .07], ['gust', .12], ['whisper', .05], ['rustle', .08]] },
   factory: { root: 31, rub: 1.02, bpm: 36, notes: [12, 13, 18, 24, 25], voice: 'hollow', nv: .06, rest: .65, drone: .1, pulse: .24, wind: [180, .2, 16], amb: [['drip', .28], ['clank', .12], ['hum', .16], ['geiger', .17], ['breath', .06], ['bellow', .04]] },
+  rooms: { root: 34, rub: 1.015, bpm: 38, notes: [12, 15, 18, 19, 25], voice: 'hollow', nv: .05, rest: .7, drone: .06, pulse: .1, wind: [150, .15, 19], amb: [['ballast', .34], ['farDoor', .05], ['above', .07], ['waltz', .035], ['creak', .07], ['drip', .05], ['whisper', .035], ['breath', .035]] },
   fields: { root: 37, rub: 6, bpm: 44, notes: [12, 18, 19, 20, 24], voice: 'string', nv: 0.18, rest: 0.55, drone: 0.07, pulse: 0.2, wind: [560, 0.18, 10], amb: [['crow', 0.08], ['rustle', 0.2], ['creak', 0.17], ['gust', 0.12], ['fox', 0.04], ['breath', 0.05]] },
 };
 const VOICE = {
